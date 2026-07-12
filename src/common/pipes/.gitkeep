@@ -1,0 +1,2 @@
+# Place custom NestJS Pipes here.
+# Example: ValidationPipe customizations, UUID validation pipe, parsing query params.

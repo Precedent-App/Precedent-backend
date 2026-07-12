@@ -1,0 +1,2 @@
+# Place custom, reusable NestJS decorators here.
+# Example: Custom decorators for retrieving current user from request, parameter decorators, etc.

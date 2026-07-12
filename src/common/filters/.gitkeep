@@ -1,0 +1,2 @@
+# Place custom Exception Filters here.
+# Example: Global Http Exception Filter, validation exception mapping, database error formatters.

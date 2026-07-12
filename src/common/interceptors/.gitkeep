@@ -1,0 +1,2 @@
+# Place NestJS Interceptors here.
+# Example: Response transformation interceptor, logging performance interceptor, serialization.

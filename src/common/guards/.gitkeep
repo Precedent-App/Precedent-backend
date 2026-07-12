@@ -1,0 +1,2 @@
+# Place NestJS Guards here.
+# Example: JwtAuthGuard, RolesGuard, RateLimitGuard, PermissionGuard.
