@@ -1,5 +1,10 @@
-import { Controller, Post } from '@nestjs/common';
+import { Controller, Post, Body } from '@nestjs/common';
 import { AuthService } from './auth.service';
+import { RegisterDto } from './dto/register.dto';
+import { LoginDto } from './dto/login.dto';
+import { VerifyOtpDto } from './dto/verify-otp.dto';
+import { ForgetPasswordDto } from './dto/forgot-password.dto';
+import { ResetPasswordDto } from './dto/reset-password.dto';
 
 /**
  * AuthController
@@ -13,13 +18,33 @@ import { AuthService } from './auth.service';
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
-  @Post('login')
-  async login(): Promise<string> {
-    return this.authService.login();
+  @Post('register')
+  async register(@Body() dto: RegisterDto){
+    return this.authService.register(dto.email, dto.password, dto.full_name);
   }
 
-  @Post('register')
-  async register(): Promise<string> {
-    return this.authService.register();
+  @Post('login')
+  async login(@Body() dto: LoginDto){
+    return this.authService.login(dto.email, dto.password);
+  }
+
+  @Post('verify-otp')
+  async verifyOtp(@Body() dto: VerifyOtpDto){
+    return this.authService.verifyOtp(dto.email, dto.token);
+  }
+
+  @Post('forgot-password')
+  async forgotPassword(@Body() dto: ForgetPasswordDto){
+    return this.authService.forgotPassword(dto.email);
+  }
+
+  @Post('reset-password')
+  async resetPassword(@Body() dto: ResetPasswordDto){
+    return this.authService.resetPassword(dto.access_token,dto.refresh_token, dto.new_password);
+  }
+
+  @Post('logout')
+  async logout(){
+    return this.authService.logout();
   }
 }

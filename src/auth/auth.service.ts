@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { getSupabaseClient } from '../config/supabase.config';
 
 /**
  * AuthService
@@ -13,17 +14,111 @@ import { Injectable } from '@nestjs/common';
  */
 @Injectable()
 export class AuthService {
-  /**
-   * Placeholder for user login flow.
-   */
-  async login(): Promise<string> {
-    return 'AuthService.login placeholder';
+  private supabase = getSupabaseClient();
+
+  //REGISTER
+  async register(email: string, password: string, fullName: string) {
+    const { data, error} = await this.supabase.auth.signUp({
+      email,
+      password,
+      options: {
+        data: {
+          full_name: fullName,
+        },
+      },
+    });
+
+    if (error) {
+      throw new Error(error.message);
+    }
+    return {
+      message: "Registration successful. Check your email to verify your account.", user: data.user
+    };
   }
 
-  /**
-   * Placeholder for user registration flow.
-   */
-  async register(): Promise<string> {
-    return 'AuthService.register placeholder';
+  //LOGIN
+  async login(email: string, password: string) {
+    const { data, error } = await this.supabase.auth.signInWithPassword({
+      email,
+      password
+    });
+
+    if (error) {
+      throw new Error(error.message);
+    }
+    return {
+      message: "Login successful",
+      user: data.user,
+      session: data.session
+    };
   }
+
+  //VERIFY OTP
+  async verifyOtp(email: string, token: string) {
+    const { data, error } = await this.supabase.auth.verifyOtp({
+      email, token, type: 'signup'
+    });
+
+    if (error) {
+      throw new Error(error.message);
+    }
+    
+    return {
+      message: "Email verified successfully",
+      user: data.user,
+      session: data.session,
+    };
+  }
+
+  //FORGOT PASSWORD
+  async forgotPassword(email: string) {
+    const { error } = await this.supabase.auth.resetPasswordForEmail(email);
+
+    if (error) {
+      throw new Error(error.message);
+    }
+    
+    return {
+      message: "Password reset email sent. Check your inbox."
+    };
+  }
+
+  //RESET PASSWORD 
+  async resetPassword(accessToken: string, refreshToken: string, newPassword: string) {
+    const { error: sessionError } = await this.supabase.auth.setSession({
+      access_token: accessToken,
+      refresh_token: refreshToken
+    });
+
+    if (sessionError) {
+      throw new Error(sessionError.message);
+    }
+    // Now update the password
+    const { data, error } = await this.supabase.auth.updateUser({
+      password: newPassword
+    });
+
+    if (error) {
+      throw new Error(error.message);
+    }
+    
+    return {
+      message: "Password reset successful",
+      user: data.user,
+    };
+  }
+
+  // LOGOUT
+  async logout() {
+    const { error } = await this.supabase.auth.signOut();
+
+    if (error) {
+      throw new Error(error.message);
+    }
+
+    return {
+      message: "Logged out successfully"
+    };
+  }
+
 }
