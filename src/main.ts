@@ -8,16 +8,8 @@ async function bootstrap() {
   // Set global API prefix
   app.setGlobalPrefix('api/v1');
 
-  /**
- * Future bootstrap configurations:
- * - Enable CORS: app.enableCors({...})
- * - Enable global validation pipes: app.useGlobalPipes(new ValidationPipe({...}))
- * - Enable global filters: app.useGlobalFilters(new HttpExceptionFilter())
- * - Setup Swagger / OpenAPIDocumentation.
- */
-
   const config = new DocumentBuilder()
-    .setTitle('Preceden API')
+    .setTitle('Precedent API')
     .setDescription('AI-Powered Nigerian Legal Research Platform')
     .setVersion('1.0')
     .addBearerAuth()
