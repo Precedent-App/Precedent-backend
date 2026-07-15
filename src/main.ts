@@ -1,19 +1,15 @@
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
+import cookieParser from 'cookie-parser';
+import { AllExceptionsFilter } from './common/filters/http-exception.filter';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
   // Set global API prefix
   app.setGlobalPrefix('api/v1');
-
-  /**
-   * Future bootstrap configurations:
-   * - Enable CORS: app.enableCors({...})
-   * - Enable global validation pipes: app.useGlobalPipes(new ValidationPipe({...}))
-   * - Enable global filters: app.useGlobalFilters(new HttpExceptionFilter())
-   * - Setup Swagger / OpenAPIDocumentation.
-   */
+  app.use(cookieParser());
+  app.useGlobalFilters(new AllExceptionsFilter());
 
   const port = process.env.PORT ?? 3000;
   await app.listen(port);

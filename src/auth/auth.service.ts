@@ -1,5 +1,6 @@
-import { Injectable } from '@nestjs/common';
-import { getSupabaseClient } from '../config/supabase.config';
+import { Injectable, Inject, BadRequestException, UnauthorizedException } from '@nestjs/common';
+import { SupabaseClient } from '@supabase/supabase-js';
+import { SUPABASE_CLIENT } from 'src/supabase/supabase.provider';
 
 /**
  * AuthService
@@ -14,22 +15,24 @@ import { getSupabaseClient } from '../config/supabase.config';
  */
 @Injectable()
 export class AuthService {
-  private supabase = getSupabaseClient();
+  constructor(
+    @Inject(SUPABASE_CLIENT) private readonly supabase: SupabaseClient
+  ) {}
 
   //REGISTER
-  async register(email: string, password: string, fullName: string) {
+  async register(email: string, password: string, fullName: string, role: string) {
     const { data, error} = await this.supabase.auth.signUp({
       email,
       password,
       options: {
         data: {
-          full_name: fullName,
+          full_name: fullName, role
         },
       },
     });
 
     if (error) {
-      throw new Error(error.message);
+      throw new BadRequestException(error.message);
     }
     return {
       message: "Registration successful. Check your email to verify your account.", user: data.user
@@ -44,7 +47,7 @@ export class AuthService {
     });
 
     if (error) {
-      throw new Error(error.message);
+      throw new UnauthorizedException(error.message);
     }
     return {
       message: "Login successful",
@@ -60,7 +63,7 @@ export class AuthService {
     });
 
     if (error) {
-      throw new Error(error.message);
+      throw new BadRequestException(error.message);
     }
     
     return {
@@ -75,7 +78,7 @@ export class AuthService {
     const { error } = await this.supabase.auth.resetPasswordForEmail(email);
 
     if (error) {
-      throw new Error(error.message);
+      throw new BadRequestException(error.message);
     }
     
     return {
@@ -91,7 +94,7 @@ export class AuthService {
     });
 
     if (sessionError) {
-      throw new Error(sessionError.message);
+      throw new UnauthorizedException(sessionError.message);
     }
     // Now update the password
     const { data, error } = await this.supabase.auth.updateUser({
@@ -99,7 +102,7 @@ export class AuthService {
     });
 
     if (error) {
-      throw new Error(error.message);
+      throw new BadRequestException(error.message);
     }
     
     return {
@@ -113,7 +116,7 @@ export class AuthService {
     const { error } = await this.supabase.auth.signOut();
 
     if (error) {
-      throw new Error(error.message);
+      throw new UnauthorizedException(error.message);
     }
 
     return {

@@ -1,4 +1,5 @@
-import { Controller, Post, Body } from '@nestjs/common';
+import { Controller, Post, Body, Res, Req } from '@nestjs/common';
+// import { Response, Request } from 'express';
 import { AuthService } from './auth.service';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
@@ -20,7 +21,7 @@ export class AuthController {
 
   @Post('register')
   async register(@Body() dto: RegisterDto){
-    return this.authService.register(dto.email, dto.password, dto.full_name);
+    return this.authService.register(dto.email, dto.password, dto.full_name, dto.role);
   }
 
   @Post('login')
@@ -39,8 +40,10 @@ export class AuthController {
   }
 
   @Post('reset-password')
-  async resetPassword(@Body() dto: ResetPasswordDto){
-    return this.authService.resetPassword(dto.access_token,dto.refresh_token, dto.new_password);
+  async resetPassword(@Body() dto: ResetPasswordDto, @Req() req: any){
+    const accessToken = req.cookies['access_token'];
+    const refreshToken = req.cookies['refresh_token'];
+    return this.authService.resetPassword(accessToken,refreshToken, dto.new_password);
   }
 
   @Post('logout')
