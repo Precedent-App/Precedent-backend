@@ -1,20 +1,9 @@
 import { Controller, Post, Body, Res, Req } from '@nestjs/common';
 // import { Response, Request } from 'express';
 import { AuthService } from './auth.service';
-import { RegisterDto } from './dto/register.dto';
-import { LoginDto } from './dto/login.dto';
-import { VerifyOtpDto } from './dto/verify-otp.dto';
-import { ForgetPasswordDto } from './dto/forgot-password.dto';
-import { ResetPasswordDto } from './dto/reset-password.dto';
+import { RegisterDto, LoginDto, VerifyOtpDto, ForgetPasswordDto, ResetPasswordDto } from './auth.dto';
 
-/**
- * AuthController
- * 
- * Future responsibilities:
- * - Expose endpoints for Login, Register, Logout, Password Reset, and Token Refresh.
- * - Delegate business logic execution to AuthService.
- * - Consume DTOs for payload validation.
- */
+
 @Controller('auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
