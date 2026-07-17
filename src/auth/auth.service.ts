@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import { SupabaseClient } from '@supabase/supabase-js';
 import { SUPABASE_CLIENT } from '../supabase/supabase.provider';
+import { UserRole } from './auth.dto';
 
 @Injectable()
 export class AuthService {
@@ -37,6 +38,12 @@ export class AuthService {
     role: string,
   ) {
     try {
+      if (!Object.values(UserRole).includes(role as UserRole)) {
+        throw new BadRequestException(
+          `Invalid role: "${role}". Valid options are: ${Object.values(UserRole).join(', ')}`,
+        );
+      }
+
       const { data, error } = await this.supabase.auth.signUp({
         email,
         password,
