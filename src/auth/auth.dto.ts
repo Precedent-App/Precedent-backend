@@ -28,3 +28,7 @@ export class ForgetPasswordDto {
 export class ResetPasswordDto {
     new_password!: string;
 }
+
+export class ResendOtpDto {
+    email!: string;
+}

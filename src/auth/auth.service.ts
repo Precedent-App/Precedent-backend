@@ -216,4 +216,30 @@ export class AuthService {
       );
     }
   }
+
+  // RESEND OTP/VERIFICATION
+  async resendOtp(email: string) {
+    try {
+      const { error } = await this.supabase.auth.resend({
+        type: 'signup',
+        email,
+      });
+
+      if (error) {
+        throw new BadRequestException(error.message);
+      }
+
+      return {
+        message: 'Verification code/link resent successfully.',
+      };
+    } catch (err) {
+      if (err instanceof HttpException) {
+        throw err;
+      }
+      throw new InternalServerErrorException(
+        err.message ||
+          'Authentication service is temporarily unavailable. Please try again later.',
+      );
+    }
+  }
 }
