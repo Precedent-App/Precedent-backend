@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { HealthController } from './health.controller';
 import { HealthService } from './health.service';
+import { StorageModule } from '../storage/storage.module';
 
 /**
  * HealthModule
@@ -10,6 +11,7 @@ import { HealthService } from './health.service';
  * - Configure Terminus health check orchestrator or third-party monitoring modules.
  */
 @Module({
+  imports: [StorageModule],
   controllers: [HealthController],
   providers: [HealthService],
 })

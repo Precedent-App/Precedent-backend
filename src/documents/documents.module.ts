@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { DocumentsController } from './documents.controller';
 import { DocumentsService } from './documents.service';
+import { StorageModule } from 'src/storage/storage.module';
 
 /**
  * DocumentsModule
@@ -12,6 +13,7 @@ import { DocumentsService } from './documents.service';
  * - Export DocumentsService for retrieval or summaries modules if they need direct document metadata.
  */
 @Module({
+  imports: [StorageModule],
   controllers: [DocumentsController],
   providers: [DocumentsService],
   exports: [DocumentsService],

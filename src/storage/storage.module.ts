@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
-import { StorageController } from './storage.controller';
 import { StorageService } from './storage.service';
+import { SupabaseModule } from 'src/supabase/supabase.module';
 
 /**
  * StorageModule
@@ -11,7 +11,7 @@ import { StorageService } from './storage.service';
  * - Export StorageService for other modules to upload/download source files.
  */
 @Module({
-  controllers: [StorageController],
+  imports: [SupabaseModule],
   providers: [StorageService],
   exports: [StorageService],
 })
