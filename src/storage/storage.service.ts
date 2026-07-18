@@ -1,4 +1,4 @@
-import { Injectable, Inject } from '@nestjs/common';
+import { Injectable, Inject, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { SupabaseClient } from '@supabase/supabase-js';
 import { SUPABASE_CLIENT } from '../supabase/supabase.provider';
@@ -8,6 +8,8 @@ import { randomUUID } from 'crypto';
 
 @Injectable()
 export class StorageService {
+  private readonly logger = new Logger(StorageService.name);
+
   constructor(
     @Inject(SUPABASE_CLIENT) private readonly supabase: SupabaseClient,
     private readonly configService: ConfigService,
@@ -31,6 +33,9 @@ export class StorageService {
         });
 
       if (error) {
+        this.logger.error(
+          `Failed to upload file to path "${path}" in bucket "${bucket}": ${error.message}`,
+        );
         throw new StorageException(
           `Failed to upload file to path "${path}" in bucket "${bucket}": ${error.message}`,
           error,
@@ -48,6 +53,10 @@ export class StorageService {
       if (err instanceof StorageException) {
         throw err;
       }
+      this.logger.error(
+        `Unexpected error uploading file to path "${path}" in bucket "${bucket}": ${err.message || err}`,
+        err.stack,
+      );
       throw new StorageException(
         `Unexpected error uploading file to path "${path}" in bucket "${bucket}"`,
         err,
@@ -65,6 +74,9 @@ export class StorageService {
         .download(path);
 
       if (error) {
+        this.logger.error(
+          `Failed to download file from path "${path}" in bucket "${bucket}": ${error.message}`,
+        );
         throw new StorageException(
           `Failed to download file from path "${path}" in bucket "${bucket}": ${error.message}`,
           error,
@@ -83,6 +95,10 @@ export class StorageService {
       if (err instanceof StorageException) {
         throw err;
       }
+      this.logger.error(
+        `Unexpected error downloading file from path "${path}" in bucket "${bucket}": ${err.message || err}`,
+        err.stack,
+      );
       throw new StorageException(
         `Unexpected error downloading file from path "${path}" in bucket "${bucket}"`,
         err,
@@ -100,6 +116,9 @@ export class StorageService {
         .remove([path]);
 
       if (error) {
+        this.logger.error(
+          `Failed to delete file from path "${path}" in bucket "${bucket}": ${error.message}`,
+        );
         throw new StorageException(
           `Failed to delete file from path "${path}" in bucket "${bucket}": ${error.message}`,
           error,
@@ -109,6 +128,10 @@ export class StorageService {
       if (err instanceof StorageException) {
         throw err;
       }
+      this.logger.error(
+        `Unexpected error deleting file from path "${path}" in bucket "${bucket}": ${err.message || err}`,
+        err.stack,
+      );
       throw new StorageException(
         `Unexpected error deleting file from path "${path}" in bucket "${bucket}"`,
         err,
@@ -133,6 +156,9 @@ export class StorageService {
         .list(parentDir, { search: fileName });
 
       if (error) {
+        this.logger.error(
+          `Failed to list files in path "${parentDir}" for bucket "${bucket}": ${error.message}`,
+        );
         throw new StorageException(
           `Failed to list files in path "${parentDir}" for bucket "${bucket}": ${error.message}`,
           error,
@@ -144,6 +170,10 @@ export class StorageService {
       if (err instanceof StorageException) {
         throw err;
       }
+      this.logger.error(
+        `Unexpected error checking file existence for path "${path}" in bucket "${bucket}": ${err.message || err}`,
+        err.stack,
+      );
       throw new StorageException(
         `Unexpected error checking file existence for path "${path}" in bucket "${bucket}"`,
         err,
@@ -165,6 +195,9 @@ export class StorageService {
         .move(srcPath, destPath);
 
       if (error) {
+        this.logger.error(
+          `Failed to move file from "${srcPath}" to "${destPath}" in bucket "${bucket}": ${error.message}`,
+        );
         throw new StorageException(
           `Failed to move file from "${srcPath}" to "${destPath}" in bucket "${bucket}": ${error.message}`,
           error,
@@ -174,6 +207,10 @@ export class StorageService {
       if (err instanceof StorageException) {
         throw err;
       }
+      this.logger.error(
+        `Unexpected error moving file from "${srcPath}" to "${destPath}" in bucket "${bucket}": ${err.message || err}`,
+        err.stack,
+      );
       throw new StorageException(
         `Unexpected error moving file from "${srcPath}" to "${destPath}" in bucket "${bucket}"`,
         err,
@@ -195,6 +232,9 @@ export class StorageService {
         .copy(srcPath, destPath);
 
       if (error) {
+        this.logger.error(
+          `Failed to copy file from "${srcPath}" to "${destPath}" in bucket "${bucket}": ${error.message}`,
+        );
         throw new StorageException(
           `Failed to copy file from "${srcPath}" to "${destPath}" in bucket "${bucket}": ${error.message}`,
           error,
@@ -204,6 +244,10 @@ export class StorageService {
       if (err instanceof StorageException) {
         throw err;
       }
+      this.logger.error(
+        `Unexpected error copying file from "${srcPath}" to "${destPath}" in bucket "${bucket}": ${err.message || err}`,
+        err.stack,
+      );
       throw new StorageException(
         `Unexpected error copying file from "${srcPath}" to "${destPath}" in bucket "${bucket}"`,
         err,
@@ -225,6 +269,9 @@ export class StorageService {
         .createSignedUrl(path, expiresInSeconds);
 
       if (error) {
+        this.logger.error(
+          `Failed to generate signed download URL for path "${path}" in bucket "${bucket}": ${error.message}`,
+        );
         throw new StorageException(
           `Failed to generate signed download URL for path "${path}" in bucket "${bucket}": ${error.message}`,
           error,
@@ -242,6 +289,10 @@ export class StorageService {
       if (err instanceof StorageException) {
         throw err;
       }
+      this.logger.error(
+        `Unexpected error generating signed URL for path "${path}" in bucket "${bucket}": ${err.message || err}`,
+        err.stack,
+      );
       throw new StorageException(
         `Unexpected error generating signed URL for path "${path}" in bucket "${bucket}"`,
         err,

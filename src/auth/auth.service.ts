@@ -30,6 +30,20 @@ export class AuthService {
     };
   }
 
+  /**
+   * Helper to map raw Supabase session to a clean contract (excluding the nested raw user).
+   */
+  private mapSession(session: any) {
+    if (!session) return null;
+    return {
+      access_token: session.access_token,
+      token_type: session.token_type,
+      expires_in: session.expires_in,
+      expires_at: session.expires_at,
+      refresh_token: session.refresh_token,
+    };
+  }
+
   // REGISTER
   async register(
     email: string,
@@ -90,7 +104,7 @@ export class AuthService {
       return {
         message: 'Login successful',
         user: this.mapUser(data.user),
-        session: data.session,
+        session: this.mapSession(data.session),
       };
     } catch (err) {
       if (err instanceof HttpException) {
@@ -119,7 +133,7 @@ export class AuthService {
       return {
         message: 'Email verified successfully',
         user: this.mapUser(data.user),
-        session: data.session,
+        session: this.mapSession(data.session),
       };
     } catch (err) {
       if (err instanceof HttpException) {
