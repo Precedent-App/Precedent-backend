@@ -1,127 +1,259 @@
-import { Injectable, Inject, BadRequestException, UnauthorizedException } from '@nestjs/common';
+import {
+  Injectable,
+  Inject,
+  BadRequestException,
+  UnauthorizedException,
+  InternalServerErrorException,
+  HttpException,
+} from '@nestjs/common';
 import { SupabaseClient } from '@supabase/supabase-js';
-import { SUPABASE_CLIENT } from 'src/supabase/supabase.provider';
+import { SUPABASE_CLIENT } from '../supabase/supabase.provider';
+import { UserRole } from './auth.dto';
 
-/**
- * AuthService
- * 
- * Future responsibilities:
- * - Register users
- * - Login (Issue JWTs / manage sessions)
- * - Verify Supabase JWT tokens
- * - Password reset orchestration
- * - Email verification and user confirmation
- * - Integration with UsersService to fetch/provision user records
- */
 @Injectable()
 export class AuthService {
   constructor(
-    @Inject(SUPABASE_CLIENT) private readonly supabase: SupabaseClient
+    @Inject(SUPABASE_CLIENT) private readonly supabase: SupabaseClient,
   ) {}
 
-  //REGISTER
-  async register(email: string, password: string, fullName: string, role: string) {
-    const { data, error} = await this.supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        data: {
-          full_name: fullName, role
+  /**
+   * Helper to map raw Supabase user object to a clean, minimal contract.
+   */
+  private mapUser(user: any) {
+    if (!user) return null;
+    return {
+      id: user.id,
+      email: user.email,
+      fullName: user.user_metadata?.full_name || null,
+      role: user.user_metadata?.role || null,
+      createdAt: user.created_at,
+    };
+  }
+
+  /**
+   * Helper to map raw Supabase session to a clean contract (excluding the nested raw user).
+   */
+  private mapSession(session: any) {
+    if (!session) return null;
+    return {
+      access_token: session.access_token,
+      token_type: session.token_type,
+      expires_in: session.expires_in,
+      expires_at: session.expires_at,
+      refresh_token: session.refresh_token,
+    };
+  }
+
+  // REGISTER
+  async register(
+    email: string,
+    password: string,
+    fullName: string,
+    role: string,
+  ) {
+    try {
+      if (!Object.values(UserRole).includes(role as UserRole)) {
+        throw new BadRequestException(
+          `Invalid role: "${role}". Valid options are: ${Object.values(UserRole).join(', ')}`,
+        );
+      }
+
+      const { data, error } = await this.supabase.auth.signUp({
+        email,
+        password,
+        options: {
+          data: {
+            full_name: fullName,
+            role,
+          },
         },
-      },
-    });
+      });
 
-    if (error) {
-      throw new BadRequestException(error.message);
+      if (error) {
+        throw new BadRequestException(error.message);
+      }
+
+      return {
+        message:
+          'Registration successful. Check your email to verify your account.',
+        user: this.mapUser(data.user),
+      };
+    } catch (err) {
+      if (err instanceof HttpException) {
+        throw err;
+      }
+      throw new InternalServerErrorException(
+        err.message ||
+          'Authentication service is temporarily unavailable. Please try again later.',
+      );
     }
-    return {
-      message: "Registration successful. Check your email to verify your account.", user: data.user
-    };
   }
 
-  //LOGIN
+  // LOGIN
   async login(email: string, password: string) {
-    const { data, error } = await this.supabase.auth.signInWithPassword({
-      email,
-      password
-    });
+    try {
+      const { data, error } = await this.supabase.auth.signInWithPassword({
+        email,
+        password,
+      });
 
-    if (error) {
-      throw new UnauthorizedException(error.message);
+      if (error) {
+        throw new UnauthorizedException(error.message);
+      }
+
+      return {
+        message: 'Login successful',
+        user: this.mapUser(data.user),
+        session: this.mapSession(data.session),
+      };
+    } catch (err) {
+      if (err instanceof HttpException) {
+        throw err;
+      }
+      throw new InternalServerErrorException(
+        err.message ||
+          'Authentication service is temporarily unavailable. Please try again later.',
+      );
     }
-    return {
-      message: "Login successful",
-      user: data.user,
-      session: data.session
-    };
   }
 
-  //VERIFY OTP
+  // VERIFY OTP
   async verifyOtp(email: string, token: string) {
-    const { data, error } = await this.supabase.auth.verifyOtp({
-      email, token, type: 'signup'
-    });
+    try {
+      const { data, error } = await this.supabase.auth.verifyOtp({
+        email,
+        token,
+        type: 'signup',
+      });
 
-    if (error) {
-      throw new BadRequestException(error.message);
+      if (error) {
+        throw new BadRequestException(error.message);
+      }
+
+      return {
+        message: 'Email verified successfully',
+        user: this.mapUser(data.user),
+        session: this.mapSession(data.session),
+      };
+    } catch (err) {
+      if (err instanceof HttpException) {
+        throw err;
+      }
+      throw new InternalServerErrorException(
+        err.message ||
+          'Authentication service is temporarily unavailable. Please try again later.',
+      );
     }
-    
-    return {
-      message: "Email verified successfully",
-      user: data.user,
-      session: data.session,
-    };
   }
 
-  //FORGOT PASSWORD
+  // FORGOT PASSWORD
   async forgotPassword(email: string) {
-    const { error } = await this.supabase.auth.resetPasswordForEmail(email);
+    try {
+      const { error } = await this.supabase.auth.resetPasswordForEmail(email);
 
-    if (error) {
-      throw new BadRequestException(error.message);
+      if (error) {
+        throw new BadRequestException(error.message);
+      }
+
+      return {
+        message: 'Password reset email sent. Check your inbox.',
+      };
+    } catch (err) {
+      if (err instanceof HttpException) {
+        throw err;
+      }
+      throw new InternalServerErrorException(
+        err.message ||
+          'Authentication service is temporarily unavailable. Please try again later.',
+      );
     }
-    
-    return {
-      message: "Password reset email sent. Check your inbox."
-    };
   }
 
-  //RESET PASSWORD 
-  async resetPassword(accessToken: string, refreshToken: string, newPassword: string) {
-    const { error: sessionError } = await this.supabase.auth.setSession({
-      access_token: accessToken,
-      refresh_token: refreshToken
-    });
+  // RESET PASSWORD
+  async resetPassword(
+    accessToken: string,
+    refreshToken: string,
+    newPassword: string,
+  ) {
+    try {
+      const { error: sessionError } = await this.supabase.auth.setSession({
+        access_token: accessToken,
+        refresh_token: refreshToken,
+      });
 
-    if (sessionError) {
-      throw new UnauthorizedException(sessionError.message);
-    }
-    // Now update the password
-    const { data, error } = await this.supabase.auth.updateUser({
-      password: newPassword
-    });
+      if (sessionError) {
+        throw new UnauthorizedException(sessionError.message);
+      }
 
-    if (error) {
-      throw new BadRequestException(error.message);
+      const { data, error } = await this.supabase.auth.updateUser({
+        password: newPassword,
+      });
+
+      if (error) {
+        throw new BadRequestException(error.message);
+      }
+
+      return {
+        message: 'Password reset successful',
+        user: this.mapUser(data.user),
+      };
+    } catch (err) {
+      if (err instanceof HttpException) {
+        throw err;
+      }
+      throw new InternalServerErrorException(
+        err.message ||
+          'Authentication service is temporarily unavailable. Please try again later.',
+      );
     }
-    
-    return {
-      message: "Password reset successful",
-      user: data.user,
-    };
   }
 
   // LOGOUT
   async logout() {
-    const { error } = await this.supabase.auth.signOut();
+    try {
+      const { error } = await this.supabase.auth.signOut();
 
-    if (error) {
-      throw new UnauthorizedException(error.message);
+      if (error) {
+        throw new UnauthorizedException(error.message);
+      }
+
+      return {
+        message: 'Logged out successfully',
+      };
+    } catch (err) {
+      if (err instanceof HttpException) {
+        throw err;
+      }
+      throw new InternalServerErrorException(
+        err.message ||
+          'Authentication service is temporarily unavailable. Please try again later.',
+      );
     }
-
-    return {
-      message: "Logged out successfully"
-    };
   }
 
+  // RESEND OTP/VERIFICATION
+  async resendOtp(email: string) {
+    try {
+      const { error } = await this.supabase.auth.resend({
+        type: 'signup',
+        email,
+      });
+
+      if (error) {
+        throw new BadRequestException(error.message);
+      }
+
+      return {
+        message: 'Verification code/link resent successfully.',
+      };
+    } catch (err) {
+      if (err instanceof HttpException) {
+        throw err;
+      }
+      throw new InternalServerErrorException(
+        err.message ||
+          'Authentication service is temporarily unavailable. Please try again later.',
+      );
+    }
+  }
 }

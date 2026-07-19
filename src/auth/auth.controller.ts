@@ -1,7 +1,7 @@
 import { Controller, Post, Body, Res, Req } from '@nestjs/common';
 // import { Response, Request } from 'express';
 import { AuthService } from './auth.service';
-import { RegisterDto, LoginDto, VerifyOtpDto, ForgetPasswordDto, ResetPasswordDto } from './auth.dto';
+import { RegisterDto, LoginDto, VerifyOtpDto, ForgetPasswordDto, ResetPasswordDto, ResendOtpDto } from './auth.dto';
 
 
 @Controller('auth')
@@ -21,6 +21,11 @@ export class AuthController {
   @Post('verify-otp')
   async verifyOtp(@Body() dto: VerifyOtpDto){
     return this.authService.verifyOtp(dto.email, dto.token);
+  }
+
+  @Post('resend-otp')
+  async resendOtp(@Body() dto: ResendOtpDto){
+    return this.authService.resendOtp(dto.email);
   }
 
   @Post('forgot-password')
