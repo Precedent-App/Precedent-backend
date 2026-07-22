@@ -1,43 +1,56 @@
 import { Injectable } from '@nestjs/common';
-import { OpenRouterProvider } from './providers/openrouter.provider';
+import { ConfigService } from '@nestjs/config';
+import { OpenRouter } from '@openrouter/sdk';
+import { AiProcessingException } from './exceptions/ai.exception';
 
-/**
- * AiService
- * 
- * Future responsibilities:
- * - Act as the orchestrator / gateway for all AI and LLM requests in the platform.
- * - Route requests to the active provider (e.g. OpenRouter, fallback to direct OpenAI).
- * - Monitor token usage, cost tracking, and API rate limits.
- * - Manage prompt templates and inject system guidelines dynamically.
- * - Provide embeddings generation interface for vector indexing.
- */
 @Injectable()
 export class AiService {
-  constructor(private readonly openRouterProvider: OpenRouterProvider) {}
+  private readonly openrouter: OpenRouter;
+  private readonly model: string;
 
-  /**
-   * Generates a text response from the active LLM.
-   */
-  async generateText(
-    prompt: string,
-    systemInstruction?: string,
-    modelName?: string,
-  ): Promise<string> {
-    const messages: Array<{ role: string; content: string }> = [];
-    if (systemInstruction) {
-      messages.push({ role: 'system', content: systemInstruction });
+  constructor(private readonly configService: ConfigService) {
+    const apiKey = this.configService.get<string>('OPENROUTER_API_KEY');
+    this.model = this.configService.get<string>('AI_MODEL') || '';
+    if (!apiKey || !this.model) {
+      throw new Error('OPENROUTER_API_KEY or AI_MODEL is not defined');
     }
-    messages.push({ role: 'user', content: prompt });
-
-    const activeModel = modelName || 'anthropic/claude-3.5-sonnet';
-    return this.openRouterProvider.generateChatCompletion(activeModel, messages);
+    this.openrouter = new OpenRouter({ apiKey });
   }
 
-  /**
-   * Generates embedding vectors for search indexing.
-   */
-  async getEmbeddings(text: string, modelName?: string): Promise<number[]> {
-    const activeModel = modelName || 'openai/text-embedding-3-small';
-    return this.openRouterProvider.generateEmbeddings(activeModel, text);
+  async generateText(prompt: string): Promise<string> {
+    console.log(`[AiService] Generating text for prompt: "${prompt}"`);
+    console.log(`[AiService] Using model: ${this.model}`);
+    
+    try {
+      const stream = await this.openrouter.chat.send({
+        chatRequest: {
+          model: this.model || '',
+          messages: [
+            {
+              role: 'user',
+              content: prompt,
+            },
+          ],
+          stream: true,
+        },
+      });
+
+      console.log(`[AiService] Stream started successfully.`);
+
+      let response = '';
+      for await (const chunk of stream as any) {
+        const content = chunk.choices[0]?.delta?.content;
+        if (content) {
+          response += content;
+          console.log(`[AiService] Received chunk:`, content);
+        }
+      }
+
+      console.log(`[AiService] Final constructed response:`, response);
+      return response;
+    } catch (error) {
+      console.error(`[AiService] Error during AI generation:`, error);
+      throw new AiProcessingException(`Failed to generate response: ${error.message}`);
+    }
   }
 }
