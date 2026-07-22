@@ -1,15 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { IAiProvider } from './ai-provider.interface';
 
-/**
- * OpenRouterProvider
- * 
- * Future responsibilities:
- * - Make HTTP/Fetch requests to the OpenRouter API endpoint.
- * - Manage OpenRouter API headers, API keys, and model references.
- * - Translate generic models request into OpenRouter-specific payloads.
- * - Support token streaming responses.
- */
+//   OpenRouterProvider
+ 
+//    Future responsibilities:
+//   Make HTTP/Fetch requests to the OpenRouter API endpoint.
+//   Manage OpenRouter API headers, API keys, and model references.
+//   Translate generic models request into OpenRouter-specific payloads.
+//   Support token streaming responses.
+
 @Injectable()
 export class OpenRouterProvider implements IAiProvider {
   readonly providerName = 'openrouter';
@@ -25,7 +24,6 @@ export class OpenRouterProvider implements IAiProvider {
 
   async generateEmbeddings(model: string, text: string): Promise<number[]> {
     // Future implementation will generate vector embeddings
-    // Returning a dummy 1536-dimension float array for compilation/testing
     return new Array(1536).fill(0.0);
   }
 }
