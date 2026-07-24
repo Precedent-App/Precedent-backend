@@ -7,6 +7,7 @@ const mockAiProvider: jest.Mocked<IAiProvider> = {
   providerName: 'mock-provider',
   generateChatCompletion: jest.fn(),
   generateEmbeddings: jest.fn(),
+  healthCheck: jest.fn(),
 };
 
 describe('AiService', () => {
@@ -51,22 +52,33 @@ describe('AiService', () => {
       expect(result).toBe('There are 3 r\'s in strawberry.');
     });
 
-    it('should call generateChatCompletion with the correct message shape including system prompt', async () => {
+    it('should send only user prompt when no system instruction is provided', async () => {
       mockAiProvider.generateChatCompletion.mockResolvedValueOnce('ok');
 
       await service.generateText('Hello, AI!');
 
       expect(mockAiProvider.generateChatCompletion).toHaveBeenCalledTimes(1);
       expect(mockAiProvider.generateChatCompletion).toHaveBeenCalledWith(
-        '', // model resolved by provider
+        undefined,
+        [{ role: 'user', content: 'Hello, AI!' }],
+      );
+    });
+
+    it('should include system prompt when systemInstruction is provided', async () => {
+      mockAiProvider.generateChatCompletion.mockResolvedValueOnce('ok');
+
+      await service.generateText('Hello, AI!', 'You are a legal assistant.');
+
+      expect(mockAiProvider.generateChatCompletion).toHaveBeenCalledTimes(1);
+      expect(mockAiProvider.generateChatCompletion).toHaveBeenCalledWith(
+        undefined,
         [
-          expect.objectContaining({ role: 'system' }), // Nigerian law system prompt
+          { role: 'system', content: 'You are a legal assistant.' },
           { role: 'user', content: 'Hello, AI!' },
         ],
       );
     });
   });
-
 
   describe('generateText — 429 rate-limit', () => {
     it('should re-throw AiProcessingException when the provider returns 429', async () => {
@@ -96,7 +108,6 @@ describe('AiService', () => {
     });
   });
 
-
   describe('generateText — timeout / unexpected errors', () => {
     it('should wrap a generic Error in AiProcessingException', async () => {
       const networkError = new Error('ETIMEDOUT: connection timed out');
@@ -125,4 +136,35 @@ describe('AiService', () => {
       expect(mockAiProvider.generateChatCompletion).toHaveBeenCalledTimes(1);
     });
   });
+
+  describe('checkHealth', () => {
+    it('should return status ok when provider healthCheck succeeds', async () => {
+      mockAiProvider.healthCheck.mockResolvedValueOnce({ ok: true });
+
+      const health = await service.checkHealth();
+
+      expect(health).toEqual({
+        status: 'ok',
+        provider: 'mock-provider',
+        timestamp: expect.any(String),
+      });
+    });
+
+    it('should return status error when provider healthCheck fails', async () => {
+      mockAiProvider.healthCheck.mockResolvedValueOnce({
+        ok: false,
+        message: 'API key missing',
+      });
+
+      const health = await service.checkHealth();
+
+      expect(health).toEqual({
+        status: 'error',
+        provider: 'mock-provider',
+        timestamp: expect.any(String),
+        details: 'API key missing',
+      });
+    });
+  });
 });
+

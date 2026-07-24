@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { OpenRouter } from '@openrouter/sdk';
 import { IAiProvider } from './ai-provider.interface';
 import { AiProcessingException } from '../exceptions/ai.exception';
+import { ModelsConfig } from '../config/models.config';
 
 /**
  * OpenRouterProvider
@@ -23,11 +24,15 @@ export class OpenRouterProvider implements IAiProvider {
 
   constructor(private readonly configService: ConfigService) {
     const apiKey = this.configService.get<string>('OPENROUTER_API_KEY');
-    this.model = this.configService.get<string>('AI_MODEL') ?? '';
+    const configuredModel = this.configService.get<string>('AI_MODEL');
+    this.model =
+      configuredModel && configuredModel.trim() !== ''
+        ? configuredModel
+        : ModelsConfig.chat.default;
 
-    if (!apiKey || !this.model) {
+    if (!apiKey) {
       throw new Error(
-        'OpenRouterProvider: OPENROUTER_API_KEY or AI_MODEL is not defined in environment configuration.',
+        'OpenRouterProvider: OPENROUTER_API_KEY is not defined in environment configuration.',
       );
     }
 
@@ -39,12 +44,13 @@ export class OpenRouterProvider implements IAiProvider {
    * Assembles all streamed chunks into a single string response.
    */
   async generateChatCompletion(
-    model: string,
-    messages: Array<{ role: string; content: string }>,
+    model?: string,
+    messages: Array<{ role: string; content: string }> = [],
     options?: { temperature?: number; maxTokens?: number },
   ): Promise<string> {
     const startTime = Date.now();
-    const resolvedModel = model || this.model;
+    const resolvedModel =
+      model && model.trim() !== '' ? model : this.model;
 
     this.logger.log(
       `Sending chat request — model: "${resolvedModel}", messages: ${messages.length}`,
@@ -60,7 +66,7 @@ export class OpenRouterProvider implements IAiProvider {
             temperature: options.temperature,
           }),
           ...(options?.maxTokens !== undefined && {
-            max_tokens: options.maxTokens,
+            maxTokens: options.maxTokens,
           }),
         },
       });
@@ -101,6 +107,34 @@ export class OpenRouterProvider implements IAiProvider {
   }
 
   /**
+   * Check provider connectivity and configuration status.
+   */
+  async healthCheck(): Promise<{ ok: boolean; message?: string }> {
+    const apiKey = this.configService.get<string>('OPENROUTER_API_KEY');
+    if (!apiKey || apiKey === 'placeholder-openrouter-key') {
+      return {
+        ok: false,
+        message: 'OPENROUTER_API_KEY is missing or using placeholder value',
+      };
+    }
+
+    try {
+      await this.client.chat.send({
+        chatRequest: {
+          model: this.model,
+          messages: [{ role: 'user', content: 'ping' }] as any,
+          maxTokens: 1,
+        },
+      });
+      return { ok: true };
+    } catch (error) {
+      const errorMsg = error instanceof Error ? error.message : String(error);
+      this.logger.warn(`Health check ping failed: ${errorMsg}`);
+      return { ok: false, message: `OpenRouter ping failed: ${errorMsg}` };
+    }
+  }
+
+  /**
    * Generate vector embeddings for a given piece of text via OpenRouter.
    * Full implementation deferred to future milestone.
    */
@@ -112,3 +146,4 @@ export class OpenRouterProvider implements IAiProvider {
     return new Array(1536).fill(0.0);
   }
 }
+

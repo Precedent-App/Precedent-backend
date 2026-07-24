@@ -10,6 +10,7 @@ import { ApiTags, ApiOperation, ApiResponse, ApiBody } from '@nestjs/swagger';
 import { AiService } from './ai.service';
 import { ChatRequestDto } from './dto/chat.dto';
 import { ChatResponseDto } from './dto/chat-response.dto';
+import { PRECEDENT_LEGAL_PROMPT } from './prompts/precedent-legal.prompt';
 
 @ApiTags('AI')
 @Controller('ai')
@@ -30,7 +31,10 @@ export class AiController {
     description: 'Internal server error during AI processing.',
   })
   async chat(@Body() chatRequestDto: ChatRequestDto): Promise<ChatResponseDto> {
-    const response = await this.aiService.generateText(chatRequestDto.prompt);
+    const response = await this.aiService.generateText(
+      chatRequestDto.prompt,
+      PRECEDENT_LEGAL_PROMPT,
+    );
     return { response };
   }
 
@@ -52,11 +56,8 @@ export class AiController {
       },
     },
   })
-  getHealth(): Record<string, string> {
-    return {
-      status: 'ok',
-      provider: this.aiService.getProviderName(),
-      timestamp: new Date().toISOString(),
-    };
+  async getHealth(): Promise<Record<string, string>> {
+    return await this.aiService.checkHealth();
   }
 }
+
