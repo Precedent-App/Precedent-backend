@@ -51,7 +51,7 @@ describe('AiService', () => {
       expect(result).toBe('There are 3 r\'s in strawberry.');
     });
 
-    it('should call generateChatCompletion with the correct message shape', async () => {
+    it('should call generateChatCompletion with the correct message shape including system prompt', async () => {
       mockAiProvider.generateChatCompletion.mockResolvedValueOnce('ok');
 
       await service.generateText('Hello, AI!');
@@ -59,7 +59,10 @@ describe('AiService', () => {
       expect(mockAiProvider.generateChatCompletion).toHaveBeenCalledTimes(1);
       expect(mockAiProvider.generateChatCompletion).toHaveBeenCalledWith(
         '', // model resolved by provider
-        [{ role: 'user', content: 'Hello, AI!' }],
+        [
+          expect.objectContaining({ role: 'system' }), // Nigerian law system prompt
+          { role: 'user', content: 'Hello, AI!' },
+        ],
       );
     });
   });
