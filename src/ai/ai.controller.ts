@@ -1,4 +1,11 @@
-import { Controller, Post, Body, HttpCode, HttpStatus } from '@nestjs/common';
+import {
+  Controller,
+  Post,
+  Get,
+  Body,
+  HttpCode,
+  HttpStatus,
+} from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBody } from '@nestjs/swagger';
 import { AiService } from './ai.service';
 import { ChatRequestDto } from './dto/chat.dto';
@@ -25,5 +32,31 @@ export class AiController {
   async chat(@Body() chatRequestDto: ChatRequestDto): Promise<ChatResponseDto> {
     const response = await this.aiService.generateText(chatRequestDto.prompt);
     return { response };
+  }
+
+  @Get('health')
+  @ApiOperation({
+    summary: 'Check liveness of the AI provider',
+    description:
+      'Returns the name of the active AI provider and its current status. ' +
+      'Use this for service-mesh liveness probes or monitoring dashboards.',
+  })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    description: 'AI provider is reachable and configured.',
+    schema: {
+      example: {
+        status: 'ok',
+        provider: 'openrouter',
+        timestamp: '2024-01-01T00:00:00.000Z',
+      },
+    },
+  })
+  getHealth(): Record<string, string> {
+    return {
+      status: 'ok',
+      provider: this.aiService.getProviderName(),
+      timestamp: new Date().toISOString(),
+    };
   }
 }

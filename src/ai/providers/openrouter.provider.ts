@@ -1,29 +1,114 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { OpenRouter } from '@openrouter/sdk';
 import { IAiProvider } from './ai-provider.interface';
+import { AiProcessingException } from '../exceptions/ai.exception';
 
-//   OpenRouterProvider
- 
-//    Future responsibilities:
-//   Make HTTP/Fetch requests to the OpenRouter API endpoint.
-//   Manage OpenRouter API headers, API keys, and model references.
-//   Translate generic models request into OpenRouter-specific payloads.
-//   Support token streaming responses.
-
+/**
+ * OpenRouterProvider
+ *
+ * Responsibilities:
+ * - Make streaming requests to the OpenRouter API endpoint.
+ * - Manage OpenRouter API headers, API keys, and model references.
+ * - Translate generic model requests into OpenRouter-specific payloads.
+ * - Support token streaming responses.
+ */
 @Injectable()
 export class OpenRouterProvider implements IAiProvider {
   readonly providerName = 'openrouter';
 
+  private readonly logger = new Logger(OpenRouterProvider.name);
+  private readonly client: OpenRouter;
+  private readonly model: string;
+
+  constructor(private readonly configService: ConfigService) {
+    const apiKey = this.configService.get<string>('OPENROUTER_API_KEY');
+    this.model = this.configService.get<string>('AI_MODEL') ?? '';
+
+    if (!apiKey || !this.model) {
+      throw new Error(
+        'OpenRouterProvider: OPENROUTER_API_KEY or AI_MODEL is not defined in environment configuration.',
+      );
+    }
+
+    this.client = new OpenRouter({ apiKey });
+  }
+
+  /**
+   * Generate a streamed chat completion via the OpenRouter API.
+   * Assembles all streamed chunks into a single string response.
+   */
   async generateChatCompletion(
     model: string,
     messages: Array<{ role: string; content: string }>,
     options?: { temperature?: number; maxTokens?: number },
   ): Promise<string> {
-    // Future implementation will call OpenRouter API
-    return `OpenRouterProvider.generateChatCompletion placeholder (model: ${model}, messages count: ${messages.length})`;
+    const startTime = Date.now();
+    const resolvedModel = model || this.model;
+
+    this.logger.log(
+      `Sending chat request — model: "${resolvedModel}", messages: ${messages.length}`,
+    );
+
+    try {
+      const stream = await this.client.chat.send({
+        chatRequest: {
+          model: resolvedModel,
+          messages: messages as any,
+          stream: true,
+          ...(options?.temperature !== undefined && {
+            temperature: options.temperature,
+          }),
+          ...(options?.maxTokens !== undefined && {
+            max_tokens: options.maxTokens,
+          }),
+        },
+      });
+
+      let response = '';
+      let totalTokens = 0;
+
+      for await (const chunk of stream as any) {
+        const content = chunk.choices?.[0]?.delta?.content;
+        if (content) {
+          response += content;
+        }
+        // Capture token usage if provided in the final chunk
+        if (chunk.usage?.total_tokens) {
+          totalTokens = chunk.usage.total_tokens;
+        }
+      }
+
+      const durationMs = Date.now() - startTime;
+      this.logger.log(
+        `Chat completion finished — model: "${resolvedModel}", duration: ${durationMs}ms, tokens: ${totalTokens || 'unknown'}`,
+      );
+
+      return response;
+    } catch (error) {
+      const durationMs = Date.now() - startTime;
+      const statusCode = (error as any)?.status ?? (error as any)?.statusCode;
+
+      this.logger.error(
+        `Chat completion failed — model: "${resolvedModel}", duration: ${durationMs}ms, status: ${statusCode ?? 'unknown'}, error: ${error.message}`,
+        error.stack,
+      );
+
+      throw new AiProcessingException(
+        `OpenRouter request failed: ${error.message}`,
+      );
+    }
   }
 
+  /**
+   * Generate vector embeddings for a given piece of text via OpenRouter.
+   * Full implementation deferred to future milestone.
+   */
   async generateEmbeddings(model: string, text: string): Promise<number[]> {
-    // Future implementation will generate vector embeddings
+    this.logger.warn(
+      `generateEmbeddings called on OpenRouterProvider — not yet implemented (model: "${model}", text length: ${text.length})`,
+    );
+    // Placeholder: returns zeroed 1536-dim vector until embeddings endpoint is wired up
     return new Array(1536).fill(0.0);
   }
 }
