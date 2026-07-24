@@ -1,43 +1,96 @@
-import { Injectable } from '@nestjs/common';
-import { OpenRouterProvider } from './providers/openrouter.provider';
+import { Injectable, Inject, Logger } from '@nestjs/common';
+import type { IAiProvider } from './providers/ai-provider.interface';
+import { AiProcessingException } from './exceptions/ai.exception';
 
-/**
- * AiService
- * 
- * Future responsibilities:
- * - Act as the orchestrator / gateway for all AI and LLM requests in the platform.
- * - Route requests to the active provider (e.g. OpenRouter, fallback to direct OpenAI).
- * - Monitor token usage, cost tracking, and API rate limits.
- * - Manage prompt templates and inject system guidelines dynamically.
- * - Provide embeddings generation interface for vector indexing.
- */
 @Injectable()
 export class AiService {
-  constructor(private readonly openRouterProvider: OpenRouterProvider) {}
+  private readonly logger = new Logger(AiService.name);
 
-  /**
-   * Generates a text response from the active LLM.
-   */
+  constructor(
+    @Inject('AI_PROVIDER') private readonly aiProvider: IAiProvider,
+  ) {}
+
   async generateText(
     prompt: string,
     systemInstruction?: string,
-    modelName?: string,
+    model?: string,
   ): Promise<string> {
-    const messages: Array<{ role: string; content: string }> = [];
-    if (systemInstruction) {
-      messages.push({ role: 'system', content: systemInstruction });
-    }
-    messages.push({ role: 'user', content: prompt });
+    const startTime = Date.now();
 
-    const activeModel = modelName || 'anthropic/claude-3.5-sonnet';
-    return this.openRouterProvider.generateChatCompletion(activeModel, messages);
+    this.logger.log(
+      `generateText called — provider: "${this.aiProvider.providerName}", prompt length: ${prompt.length} chars`,
+    );
+
+    try {
+      const messages: Array<{ role: string; content: string }> = [];
+
+      if (systemInstruction && systemInstruction.trim() !== '') {
+        messages.push({ role: 'system', content: systemInstruction });
+      }
+
+      messages.push({ role: 'user', content: prompt });
+
+      const response = await this.aiProvider.generateChatCompletion(
+        model,
+        messages,
+      );
+
+      const durationMs = Date.now() - startTime;
+      this.logger.log(
+        `generateText succeeded — provider: "${this.aiProvider.providerName}", duration: ${durationMs}ms, response length: ${response.length} chars`,
+      );
+
+      return response;
+    } catch (error) {
+      const durationMs = Date.now() - startTime;
+
+      if (error instanceof AiProcessingException) {
+        this.logger.error(
+          `generateText failed — provider: "${this.aiProvider.providerName}", duration: ${durationMs}ms, reason: ${error.message}`,
+        );
+        throw error;
+      }
+
+      this.logger.error(
+        `generateText encountered unexpected error — provider: "${this.aiProvider.providerName}", duration: ${durationMs}ms`,
+        error.stack,
+      );
+      throw new AiProcessingException(
+        `Failed to generate response: ${error.message}`,
+      );
+    }
   }
 
   /**
-   * Generates embedding vectors for search indexing.
+   * Return the name of the currently active AI provider.
+   * Used by health checks and diagnostics.
    */
-  async getEmbeddings(text: string, modelName?: string): Promise<number[]> {
-    const activeModel = modelName || 'openai/text-embedding-3-small';
-    return this.openRouterProvider.generateEmbeddings(activeModel, text);
+  getProviderName(): string {
+    return this.aiProvider.providerName;
+  }
+
+  /**
+   * Perform health check against active AI provider.
+   */
+  async checkHealth(): Promise<Record<string, string>> {
+    const providerName = this.getProviderName();
+    try {
+      const health = await this.aiProvider.healthCheck();
+      return {
+        status: health.ok ? 'ok' : 'error',
+        provider: providerName,
+        timestamp: new Date().toISOString(),
+        ...(health.message && { details: health.message }),
+      };
+    } catch (error) {
+      return {
+        status: 'error',
+        provider: providerName,
+        timestamp: new Date().toISOString(),
+        details: error instanceof Error ? error.message : 'Health check failed',
+      };
+    }
   }
 }
+
+

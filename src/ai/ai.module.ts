@@ -1,17 +1,20 @@
 import { Module } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
+import { AiController } from './ai.controller';
 import { AiService } from './ai.service';
 import { OpenRouterProvider } from './providers/openrouter.provider';
 
-/**
- * AiModule
- * 
- * Future responsibilities:
- * - Register AiService and providers (OpenRouter, local tokenizers).
- * - Configure HTTP client/service details (timeouts, retries) for external AI calls.
- * - Export AiService to other modules (Retrieval, Chat, Summaries, and background processors).
- */
 @Module({
-  providers: [AiService, OpenRouterProvider],
+  imports: [ConfigModule],
+  controllers: [AiController],
+  providers: [
+    OpenRouterProvider,
+    {
+      provide: 'AI_PROVIDER',
+      useClass: OpenRouterProvider,
+    },
+    AiService,
+  ],
   exports: [AiService],
 })
 export class AiModule {}

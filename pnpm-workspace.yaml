@@ -1,3 +1,4 @@
 allowBuilds:
+  '@openrouter/sdk': false
   '@scarf/scarf': true
   unrs-resolver: false
