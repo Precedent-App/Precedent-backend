@@ -135,15 +135,84 @@ export class OpenRouterProvider implements IAiProvider {
   }
 
   /**
-   * Generate vector embeddings for a given piece of text via OpenRouter.
-   * Full implementation deferred to future milestone.
+   * Generate vector embeddings for text or batch of texts via OpenRouter.
    */
-  async generateEmbeddings(model: string, text: string): Promise<number[]> {
-    this.logger.warn(
-      `generateEmbeddings called on OpenRouterProvider — not yet implemented (model: "${model}", text length: ${text.length})`,
+  async generateEmbeddings(
+    model: string | undefined,
+    input: string | string[],
+  ): Promise<number[][]> {
+    const startTime = Date.now();
+    const resolvedModel =
+      model && model.trim() !== ''
+        ? model
+        : ModelsConfig.embeddings.textEmbedding;
+
+    const inputCount = Array.isArray(input) ? input.length : 1;
+    this.logger.log(
+      `Sending embeddings request — model: "${resolvedModel}", inputs: ${inputCount}`,
     );
-    // Placeholder: returns zeroed 1536-dim vector until embeddings endpoint is wired up
-    return new Array(1536).fill(0.0);
+
+    const apiKey = this.configService.get<string>('OPENROUTER_API_KEY');
+    if (!apiKey) {
+      throw new AiProcessingException(
+        'OpenRouterProvider: OPENROUTER_API_KEY is not defined in environment configuration.',
+      );
+    }
+
+    try {
+      const response = await fetch('https://openrouter.ai/api/v1/embeddings', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          'Content-Type': 'application/json',
+          'HTTP-Referer': 'https://precedent-backend.local',
+          'X-Title': 'Precedent Backend',
+        },
+        body: JSON.stringify({
+          model: resolvedModel,
+          input: input,
+        }),
+      });
+
+      if (!response.ok) {
+        const errorText = await response.text();
+        throw new Error(
+          `OpenRouter API error (status ${response.status}): ${errorText}`,
+        );
+      }
+
+      const body = (await response.json()) as {
+        data: Array<{ embedding: number[]; index: number }>;
+      };
+
+      if (!body.data || !Array.isArray(body.data)) {
+        throw new Error(
+          'Invalid embeddings response from OpenRouter: missing data array',
+        );
+      }
+
+      // Sort embeddings by index to preserve input order
+      const embeddings = body.data
+        .sort((a, b) => a.index - b.index)
+        .map((item) => item.embedding);
+
+      const durationMs = Date.now() - startTime;
+      this.logger.log(
+        `Embeddings request succeeded — model: "${resolvedModel}", inputs: ${inputCount}, duration: ${durationMs}ms`,
+      );
+
+      return embeddings;
+    } catch (error) {
+      const durationMs = Date.now() - startTime;
+      this.logger.error(
+        `Embeddings request failed — model: "${resolvedModel}", duration: ${durationMs}ms, error: ${error.message}`,
+        error.stack,
+      );
+
+      throw new AiProcessingException(
+        `OpenRouter embeddings request failed: ${error.message}`,
+      );
+    }
   }
 }
 

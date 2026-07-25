@@ -15,8 +15,8 @@ export interface IAiProvider {
     options?: { temperature?: number; maxTokens?: number },
   ): Promise<string>;
 
-  // Generates vector embeddings for a given piece of text.
-  generateEmbeddings(model: string, text: string): Promise<number[]>;
+  // Generates vector embeddings for text or batch of texts.
+  generateEmbeddings(model: string, input: string | string[]): Promise<number[][]>;
 
   // Checks provider connectivity and configuration status.
   healthCheck(): Promise<{ ok: boolean; message?: string }>;
