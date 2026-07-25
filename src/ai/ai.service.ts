@@ -61,6 +61,42 @@ export class AiService {
     }
   }
 
+  async generateEmbeddings(
+    input: string | string[],
+    model?: string,
+  ): Promise<number[][]> {
+    const startTime = Date.now();
+    const inputCount = Array.isArray(input) ? input.length : 1;
+
+    this.logger.log(
+      `generateEmbeddings called — provider: "${this.aiProvider.providerName}", items: ${inputCount}`,
+    );
+
+    try {
+      const embeddings = await this.aiProvider.generateEmbeddings(
+        model ?? '',
+        input,
+      );
+      const durationMs = Date.now() - startTime;
+      this.logger.log(
+        `generateEmbeddings succeeded — provider: "${this.aiProvider.providerName}", duration: ${durationMs}ms`,
+      );
+      return embeddings;
+    } catch (error) {
+      const durationMs = Date.now() - startTime;
+      if (error instanceof AiProcessingException) {
+        throw error;
+      }
+      this.logger.error(
+        `generateEmbeddings failed — provider: "${this.aiProvider.providerName}", duration: ${durationMs}ms`,
+        error.stack,
+      );
+      throw new AiProcessingException(
+        `Failed to generate embeddings: ${error.message}`,
+      );
+    }
+  }
+
   /**
    * Return the name of the currently active AI provider.
    * Used by health checks and diagnostics.

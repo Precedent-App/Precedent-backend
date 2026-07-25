@@ -13,6 +13,8 @@ import { AiModule } from './ai/ai.module';
 import { QueueModule } from './queue/queue.module';
 import { HealthModule } from './health/health.module';
 
+import { EmbeddingsModule } from './embeddings/embeddings.module';
+
 /**
  * AppModule
  * 
@@ -37,6 +39,7 @@ import { HealthModule } from './health/health.module';
     SummariesModule,
     RetrievalModule,
     AiModule,
+    EmbeddingsModule,
     QueueModule,
     HealthModule,
   ],

@@ -3,6 +3,7 @@ import { DocumentsService } from './documents.service';
 import { StorageService } from '../storage/storage.service';
 import { StorageBucket } from '../storage/enums/storage-bucket.enum';
 import { NotFoundException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 
 describe('DocumentsService', () => {
   let service: DocumentsService;
@@ -17,9 +18,21 @@ describe('DocumentsService', () => {
   beforeEach(async () => {
     jest.clearAllMocks();
 
+    const mockConfigService = {
+      get: jest.fn((key: string) => {
+        if (key === 'supabase.url') return 'https://mock.supabase.co';
+        if (key === 'supabase.serviceRoleKey') return 'mock-key';
+        return undefined;
+      }),
+    };
+
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         DocumentsService,
+        {
+          provide: ConfigService,
+          useValue: mockConfigService,
+        },
         {
           provide: StorageService,
           useValue: mockStorageService,
