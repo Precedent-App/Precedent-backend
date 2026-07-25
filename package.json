@@ -28,6 +28,7 @@
     "@openrouter/sdk": "^1.0.7",
     "@supabase/supabase-js": "^2.110.3",
     "cookie-parser": "^1.4.7",
+    "pdf-parse": "^2.4.5",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
     "swagger-ui-express": "^5.0.1"
@@ -43,6 +44,7 @@
     "@types/jest": "^30.0.0",
     "@types/multer": "^2.2.0",
     "@types/node": "^22.10.7",
+    "@types/pdf-parse": "^1.1.5",
     "@types/supertest": "^6.0.2",
     "eslint": "^9.18.0",
     "eslint-config-prettier": "^10.0.1",
@@ -77,6 +79,9 @@
     "testEnvironment": "node"
   },
   "pnpm": {
-    "onlyBuiltDependencies": ["@openrouter/sdk", "@scarf/scarf"]
+    "onlyBuiltDependencies": [
+      "@openrouter/sdk",
+      "@scarf/scarf"
+    ]
   }
 }
