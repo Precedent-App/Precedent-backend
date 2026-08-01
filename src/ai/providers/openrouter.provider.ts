@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { OpenRouter } from '@openrouter/sdk';
 import { IAiProvider } from './ai-provider.interface';
 import { AiProcessingException } from '../exceptions/ai.exception';
+import { ModelsConfig } from '../config/models.config';
 
 /**
  * OpenRouterProvider
@@ -23,11 +24,15 @@ export class OpenRouterProvider implements IAiProvider {
 
   constructor(private readonly configService: ConfigService) {
     const apiKey = this.configService.get<string>('OPENROUTER_API_KEY');
-    this.model = this.configService.get<string>('AI_MODEL') ?? '';
+    const configuredModel = this.configService.get<string>('AI_MODEL');
+    this.model =
+      configuredModel && configuredModel.trim() !== ''
+        ? configuredModel
+        : ModelsConfig.chat.default;
 
-    if (!apiKey || !this.model) {
+    if (!apiKey) {
       throw new Error(
-        'OpenRouterProvider: OPENROUTER_API_KEY or AI_MODEL is not defined in environment configuration.',
+        'OpenRouterProvider: OPENROUTER_API_KEY is not defined in environment configuration.',
       );
     }
 
@@ -39,12 +44,13 @@ export class OpenRouterProvider implements IAiProvider {
    * Assembles all streamed chunks into a single string response.
    */
   async generateChatCompletion(
-    model: string,
-    messages: Array<{ role: string; content: string }>,
+    model?: string,
+    messages: Array<{ role: string; content: string }> = [],
     options?: { temperature?: number; maxTokens?: number },
   ): Promise<string> {
     const startTime = Date.now();
-    const resolvedModel = model || this.model;
+    const resolvedModel =
+      model && model.trim() !== '' ? model : this.model;
 
     this.logger.log(
       `Sending chat request — model: "${resolvedModel}", messages: ${messages.length}`,
@@ -60,7 +66,7 @@ export class OpenRouterProvider implements IAiProvider {
             temperature: options.temperature,
           }),
           ...(options?.maxTokens !== undefined && {
-            max_tokens: options.maxTokens,
+            maxTokens: options.maxTokens,
           }),
         },
       });
@@ -101,14 +107,112 @@ export class OpenRouterProvider implements IAiProvider {
   }
 
   /**
-   * Generate vector embeddings for a given piece of text via OpenRouter.
-   * Full implementation deferred to future milestone.
+   * Check provider connectivity and configuration status.
    */
-  async generateEmbeddings(model: string, text: string): Promise<number[]> {
-    this.logger.warn(
-      `generateEmbeddings called on OpenRouterProvider — not yet implemented (model: "${model}", text length: ${text.length})`,
+  async healthCheck(): Promise<{ ok: boolean; message?: string }> {
+    const apiKey = this.configService.get<string>('OPENROUTER_API_KEY');
+    if (!apiKey || apiKey === 'placeholder-openrouter-key') {
+      return {
+        ok: false,
+        message: 'OPENROUTER_API_KEY is missing or using placeholder value',
+      };
+    }
+
+    try {
+      await this.client.chat.send({
+        chatRequest: {
+          model: this.model,
+          messages: [{ role: 'user', content: 'ping' }] as any,
+          maxTokens: 1,
+        },
+      });
+      return { ok: true };
+    } catch (error) {
+      const errorMsg = error instanceof Error ? error.message : String(error);
+      this.logger.warn(`Health check ping failed: ${errorMsg}`);
+      return { ok: false, message: `OpenRouter ping failed: ${errorMsg}` };
+    }
+  }
+
+  /**
+   * Generate vector embeddings for text or batch of texts via OpenRouter.
+   */
+  async generateEmbeddings(
+    model: string | undefined,
+    input: string | string[],
+  ): Promise<number[][]> {
+    const startTime = Date.now();
+    const resolvedModel =
+      model && model.trim() !== ''
+        ? model
+        : ModelsConfig.embeddings.textEmbedding;
+
+    const inputCount = Array.isArray(input) ? input.length : 1;
+    this.logger.log(
+      `Sending embeddings request — model: "${resolvedModel}", inputs: ${inputCount}`,
     );
-    // Placeholder: returns zeroed 1536-dim vector until embeddings endpoint is wired up
-    return new Array(1536).fill(0.0);
+
+    const apiKey = this.configService.get<string>('OPENROUTER_API_KEY');
+    if (!apiKey) {
+      throw new AiProcessingException(
+        'OpenRouterProvider: OPENROUTER_API_KEY is not defined in environment configuration.',
+      );
+    }
+
+    try {
+      const response = await fetch('https://openrouter.ai/api/v1/embeddings', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          'Content-Type': 'application/json',
+          'HTTP-Referer': 'https://precedent-backend.local',
+          'X-Title': 'Precedent Backend',
+        },
+        body: JSON.stringify({
+          model: resolvedModel,
+          input: input,
+        }),
+      });
+
+      if (!response.ok) {
+        const errorText = await response.text();
+        throw new Error(
+          `OpenRouter API error (status ${response.status}): ${errorText}`,
+        );
+      }
+
+      const body = (await response.json()) as {
+        data: Array<{ embedding: number[]; index: number }>;
+      };
+
+      if (!body.data || !Array.isArray(body.data)) {
+        throw new Error(
+          'Invalid embeddings response from OpenRouter: missing data array',
+        );
+      }
+
+      // Sort embeddings by index to preserve input order
+      const embeddings = body.data
+        .sort((a, b) => a.index - b.index)
+        .map((item) => item.embedding);
+
+      const durationMs = Date.now() - startTime;
+      this.logger.log(
+        `Embeddings request succeeded — model: "${resolvedModel}", inputs: ${inputCount}, duration: ${durationMs}ms`,
+      );
+
+      return embeddings;
+    } catch (error) {
+      const durationMs = Date.now() - startTime;
+      this.logger.error(
+        `Embeddings request failed — model: "${resolvedModel}", duration: ${durationMs}ms, error: ${error.message}`,
+        error.stack,
+      );
+
+      throw new AiProcessingException(
+        `OpenRouter embeddings request failed: ${error.message}`,
+      );
+    }
   }
 }
+

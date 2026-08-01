@@ -12,7 +12,17 @@ import { RetrievalModule } from './retrieval/retrieval.module';
 import { AiModule } from './ai/ai.module';
 import { QueueModule } from './queue/queue.module';
 import { HealthModule } from './health/health.module';
+import { EmbeddingsModule } from './embeddings/embeddings.module';
 
+/**
+ * AppModule
+ * 
+ * Future responsibilities:
+ * - Act as the root of the dependency injection graph.
+ * - Integrate database modules (e.g. TypeORM / Prisma) for PostgreSQL connectivity.
+ * - Load configuration module dynamically with validate schemas.
+ * - Configure global guards, interceptors, and filters.
+ */
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -28,6 +38,7 @@ import { HealthModule } from './health/health.module';
     SummariesModule,
     RetrievalModule,
     AiModule,
+    EmbeddingsModule,
     QueueModule,
     HealthModule,
   ],
