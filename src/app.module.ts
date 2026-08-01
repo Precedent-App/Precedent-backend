@@ -6,13 +6,12 @@ import { AuthModule } from './auth/auth.module';
 import { UsersModule } from './users/users.module';
 import { DocumentsModule } from './documents/documents.module';
 import { StorageModule } from './storage/storage.module';
-import { ChatModule } from './chat/chat.module';
+import { ConversationsModule } from './conversations/conversations.module';
 import { SummariesModule } from './summaries/summaries.module';
 import { RetrievalModule } from './retrieval/retrieval.module';
 import { AiModule } from './ai/ai.module';
 import { QueueModule } from './queue/queue.module';
 import { HealthModule } from './health/health.module';
-
 import { EmbeddingsModule } from './embeddings/embeddings.module';
 
 /**
@@ -35,7 +34,7 @@ import { EmbeddingsModule } from './embeddings/embeddings.module';
     UsersModule,
     DocumentsModule,
     StorageModule,
-    ChatModule,
+    ConversationsModule,
     SummariesModule,
     RetrievalModule,
     AiModule,
