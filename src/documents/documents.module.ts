@@ -1,19 +1,11 @@
-import { Module } from '@nestjs/common';
+import { Module, forwardRef } from '@nestjs/common';
 import { DocumentsController } from './documents.controller';
 import { DocumentsService } from './documents.service';
 import { StorageModule } from 'src/storage/storage.module';
+import { QueueModule } from '../queue/queue.module';
 
-/**
- * DocumentsModule
- * 
- * Future responsibilities:
- * - Register DocumentsController and DocumentsService.
- * - Import QueueModule to push background parsing/embedding jobs.
- * - Import StorageModule to upload PDF/Word files.
- * - Export DocumentsService for retrieval or summaries modules if they need direct document metadata.
- */
 @Module({
-  imports: [StorageModule],
+  imports: [StorageModule, forwardRef(() => QueueModule)],
   controllers: [DocumentsController],
   providers: [DocumentsService],
   exports: [DocumentsService],

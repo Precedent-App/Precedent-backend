@@ -1,27 +1,52 @@
-import { Module } from '@nestjs/common';
+import { Module, forwardRef } from '@nestjs/common';
+import {  BullModule } from '@nestjs/bullmq';
+import { ConfigModule, ConfigService } from '@nestjs/config';
 import { QueueService } from './queue.service';
 import { EmbeddingProcessor } from './processors/embedding.processor';
 import { SummaryProcessor } from './processors/summary.processor';
 import { NotificationProcessor } from './processors/notification.processor';
 import { QualityProcessor } from './processors/quality.processor';
+import { DocumentProcessor } from './processors/document.processor';
+import { DocumentsModule } from '../documents/documents.module';
+import { SummariesModule } from '../summaries/summaries.module';
+import { AiModule } from '../ai/ai.module';
 
-/**
- * QueueModule
- * 
- * Future responsibilities:
- * - Register QueueService and all background processors in the dependency injection container.
- * - Configure BullModule connections (Redis hostname, port, password, and SSL options).
- * - Define queues (e.g. 'embeddings-queue', 'summaries-queue', 'notifications-queue', 'quality-queue').
- * - Export QueueService for other modules to publish jobs.
- */
+
 @Module({
+  imports: [
+    BullModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => ({
+        connection: {
+          host: config.get('redis.host'),
+          port: config.get('redis.port'),
+          password: config.get('redis.password'),
+        }
+      }),
+    }),
+    BullModule.registerQueue(
+      { name: 'document-processing' },
+      { name: 'summary' },
+      { name: 'embedding' },
+      { name: 'notification' },
+      { name: 'quality' },
+    ),
+    forwardRef(() => DocumentsModule),
+    forwardRef(() => SummariesModule),
+    forwardRef(() => AiModule),
+  ],
   providers: [
     QueueService,
+    DocumentProcessor,
     EmbeddingProcessor,
     SummaryProcessor,
     NotificationProcessor,
     QualityProcessor,
   ],
-  exports: [QueueService],
+  exports: [
+    QueueService,
+    BullModule,
+  ],
 })
 export class QueueModule {}
