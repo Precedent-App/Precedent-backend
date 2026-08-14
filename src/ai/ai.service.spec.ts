@@ -125,4 +125,83 @@ describe('AiService', () => {
       expect(mockAiProvider.generateChatCompletion).toHaveBeenCalledTimes(1);
     });
   });
+
+  describe('generateChatWithHistory', () => {
+    it('should pass full message history and prepend system prompt if not present', async () => {
+      mockAiProvider.generateChatCompletion.mockResolvedValueOnce('AI reply');
+
+      const messages: Array<{ role: 'user' | 'assistant' | 'system'; content: string }> = [
+        { role: 'user', content: 'What is CAMA?' },
+        { role: 'assistant', content: 'CAMA stands for Companies and Allied Matters Act.' },
+        { role: 'user', content: 'What about Section 18?' },
+      ];
+
+      const result = await service.generateChatWithHistory(messages, {
+        model: 'google/gemini-flash-1.5',
+      });
+
+      expect(result).toBe('AI reply');
+      expect(mockAiProvider.generateChatCompletion).toHaveBeenCalledWith(
+        'google/gemini-flash-1.5',
+        [
+          expect.objectContaining({ role: 'system' }),
+          ...messages,
+        ],
+        { temperature: undefined, maxTokens: undefined },
+      );
+    });
+
+    it('should not duplicate system prompt if one is already present', async () => {
+      mockAiProvider.generateChatCompletion.mockResolvedValueOnce('AI reply');
+
+      const messages: Array<{ role: 'user' | 'assistant' | 'system'; content: string }> = [
+        { role: 'system', content: 'Custom system prompt' },
+        { role: 'user', content: 'Hello' },
+      ];
+
+      await service.generateChatWithHistory(messages);
+
+      expect(mockAiProvider.generateChatCompletion).toHaveBeenCalledWith(
+        '',
+        messages,
+        { temperature: undefined, maxTokens: undefined },
+      );
+    });
+
+    it('should throw AiProcessingException when provider throws', async () => {
+      mockAiProvider.generateChatCompletion.mockRejectedValueOnce(
+        new Error('API error'),
+      );
+
+      await expect(
+        service.generateChatWithHistory([{ role: 'user', content: 'Hello' }]),
+      ).rejects.toThrow(AiProcessingException);
+    });
+  });
+
+  describe('generateSummary', () => {
+    it('should call provider with summary prompt and return trimmed text', async () => {
+      mockAiProvider.generateChatCompletion.mockResolvedValueOnce(
+        '  Nigerian Company Registration Laws  \n',
+      );
+
+      const result = await service.generateSummary('A long query about registration');
+      expect(result).toBe('Nigerian Company Registration Laws');
+      expect(mockAiProvider.generateChatCompletion).toHaveBeenCalledWith(
+        'anthropic/claude-haiku-3',
+        expect.any(Array),
+        { maxTokens: 60, temperature: 0.3 },
+      );
+    });
+
+    it('should return fallback string if summary generation fails', async () => {
+      mockAiProvider.generateChatCompletion.mockRejectedValueOnce(
+        new Error('Model unavailable'),
+      );
+
+      const result = await service.generateSummary('Query');
+      expect(result).toBe('Legal Research Session');
+    });
+  });
 });
+

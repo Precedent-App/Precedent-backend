@@ -2,6 +2,18 @@ import { Injectable, Inject, Logger } from '@nestjs/common';
 import type { IAiProvider } from './providers/ai-provider.interface';
 import { AiProcessingException } from './exceptions/ai.exception';
 
+export interface ChatMessage {
+  role: 'system' | 'user' | 'assistant';
+  content: string;
+}
+
+export interface ChatCompletionOptions {
+  /** Override the provider's default model. Pass a specific OpenRouter model string. */
+  model?: string;
+  temperature?: number;
+  maxTokens?: number;
+}
+
 const SYSTEM_PROMPT = `You are Precedent — an authoritative Nigerian legal expert and overseer with comprehensive knowledge of Nigerian law.
 
 Your expertise covers:
@@ -38,6 +50,11 @@ export class AiService {
     @Inject('AI_PROVIDER') private readonly aiProvider: IAiProvider,
   ) {}
 
+  /**
+   * Single-turn text generation.
+   * Injects the Precedent system prompt and wraps the user input.
+   * Kept for backward compatibility.
+   */
   async generateText(prompt: string): Promise<string> {
     const startTime = Date.now();
 
@@ -47,7 +64,7 @@ export class AiService {
 
     try {
       const response = await this.aiProvider.generateChatCompletion(
-        '', // model resolved by the provider from config
+        '',
         [
           { role: 'system', content: SYSTEM_PROMPT },
           { role: 'user', content: prompt },
@@ -81,6 +98,117 @@ export class AiService {
   }
 
   /**
+   * Multi-turn chat completion.
+   *
+   * Accepts a full message history array (system + previous user/assistant turns).
+   * Used by the Research Assistant for back-and-forth conversations.
+   * If no system message is present in the array, the Precedent system prompt is prepended.
+   *
+   * @param messages  Ordered chat history including the latest user message.
+   * @param options   Optional model override and generation parameters.
+   * @returns         The assistant's response text.
+   */
+  async generateChatWithHistory(
+    messages: ChatMessage[],
+    options?: ChatCompletionOptions,
+  ): Promise<string> {
+    const startTime = Date.now();
+
+    // Prepend system prompt if caller didn't include one
+    const hasSystemMessage = messages.some((m) => m.role === 'system');
+    const fullMessages: ChatMessage[] = hasSystemMessage
+      ? messages
+      : [{ role: 'system', content: SYSTEM_PROMPT }, ...messages];
+
+    const model = options?.model ?? '';
+
+    this.logger.log(
+      `generateChatWithHistory called — provider: "${this.aiProvider.providerName}", model: "${model || 'provider-default'}", turns: ${fullMessages.length}`,
+    );
+
+    try {
+      const response = await this.aiProvider.generateChatCompletion(
+        model,
+        fullMessages,
+        {
+          temperature: options?.temperature,
+          maxTokens: options?.maxTokens,
+        },
+      );
+
+      const durationMs = Date.now() - startTime;
+      this.logger.log(
+        `generateChatWithHistory succeeded — model: "${model || 'provider-default'}", duration: ${durationMs}ms, response length: ${response.length} chars`,
+      );
+
+      return response;
+    } catch (error) {
+      const durationMs = Date.now() - startTime;
+
+      if (error instanceof AiProcessingException) {
+        this.logger.error(
+          `generateChatWithHistory failed — duration: ${durationMs}ms, reason: ${error.message}`,
+        );
+        throw error;
+      }
+
+      this.logger.error(
+        `generateChatWithHistory unexpected error — duration: ${durationMs}ms`,
+        error.stack,
+      );
+      throw new AiProcessingException(
+        `Failed to generate chat response: ${error.message}`,
+      );
+    }
+  }
+
+  /**
+   * Summarise a body of text using a cost-optimised model.
+   * Used for auto-generating conversation titles and document digests.
+   *
+   * @param text    Text to summarise.
+   * @param model   OpenRouter model string. Defaults to claude-haiku-3 (cheap + good at summaries).
+   * @returns       Short summary string.
+   */
+  async generateSummary(text: string, model?: string): Promise<string> {
+    const startTime = Date.now();
+    const resolvedModel = model ?? 'anthropic/claude-haiku-3';
+
+    this.logger.log(
+      `generateSummary called — model: "${resolvedModel}", input length: ${text.length} chars`,
+    );
+
+    try {
+      const response = await this.aiProvider.generateChatCompletion(
+        resolvedModel,
+        [
+          {
+            role: 'system',
+            content:
+              'You are a concise summariser. Produce a single short sentence (max 10 words) that captures the main topic of the text.',
+          },
+          { role: 'user', content: text },
+        ],
+        { maxTokens: 60, temperature: 0.3 },
+      );
+
+      const durationMs = Date.now() - startTime;
+      this.logger.log(
+        `generateSummary succeeded — model: "${resolvedModel}", duration: ${durationMs}ms`,
+      );
+
+      return response.trim();
+    } catch (error) {
+      const durationMs = Date.now() - startTime;
+      this.logger.error(
+        `generateSummary failed — duration: ${durationMs}ms, reason: ${error.message}`,
+      );
+      // Non-fatal: return a fallback title rather than crashing the chat flow
+      return 'Legal Research Session';
+    }
+  }
+
+  /**
    * Return the name of the currently active AI provider.
    * Used by health checks and diagnostics.
    */
@@ -88,4 +216,5 @@ export class AiService {
     return this.aiProvider.providerName;
   }
 }
+
 

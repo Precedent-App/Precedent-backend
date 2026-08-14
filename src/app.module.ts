@@ -12,6 +12,7 @@ import { RetrievalModule } from './retrieval/retrieval.module';
 import { AiModule } from './ai/ai.module';
 import { QueueModule } from './queue/queue.module';
 import { HealthModule } from './health/health.module';
+import { ResearchAssistantModule } from './research-assistant/research-assistant.module';
 
 @Module({
   imports: [
@@ -30,8 +31,10 @@ import { HealthModule } from './health/health.module';
     AiModule,
     QueueModule,
     HealthModule,
+    ResearchAssistantModule,
   ],
   controllers: [],
   providers: [],
 })
 export class AppModule {}
+
