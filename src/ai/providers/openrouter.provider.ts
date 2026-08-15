@@ -92,16 +92,17 @@ export class OpenRouterProvider implements IAiProvider {
 
       return response;
     } catch (error) {
+      const err = error instanceof Error ? error : new Error(String(error));
       const durationMs = Date.now() - startTime;
       const statusCode = (error as any)?.status ?? (error as any)?.statusCode;
 
       this.logger.error(
-        `Chat completion failed — model: "${resolvedModel}", duration: ${durationMs}ms, status: ${statusCode ?? 'unknown'}, error: ${error.message}`,
-        error.stack,
+        `Chat completion failed — model: "${resolvedModel}", duration: ${durationMs}ms, status: ${statusCode ?? 'unknown'}, error: ${err.message}`,
+        err.stack,
       );
 
       throw new AiProcessingException(
-        `OpenRouter request failed: ${error.message}`,
+        `OpenRouter request failed: ${err.message}`,
       );
     }
   }
@@ -203,14 +204,15 @@ export class OpenRouterProvider implements IAiProvider {
 
       return embeddings;
     } catch (error) {
+      const err = error instanceof Error ? error : new Error(String(error));
       const durationMs = Date.now() - startTime;
       this.logger.error(
-        `Embeddings request failed — model: "${resolvedModel}", duration: ${durationMs}ms, error: ${error.message}`,
-        error.stack,
+        `Embeddings request failed — model: "${resolvedModel}", duration: ${durationMs}ms, error: ${err.message}`,
+        err.stack,
       );
 
       throw new AiProcessingException(
-        `OpenRouter embeddings request failed: ${error.message}`,
+        `OpenRouter embeddings request failed: ${err.message}`,
       );
     }
   }
