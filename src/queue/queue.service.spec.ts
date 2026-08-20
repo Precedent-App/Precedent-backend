@@ -1,12 +1,27 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { QueueService } from './queue.service';
+import { getQueueToken } from '@nestjs/bullmq';
 
 describe('QueueService', () => {
   let service: QueueService;
 
+  const mockQueue = {
+    add: jest.fn().mockImplementation((_name: string, data: any) => {
+      const id = data.documentId || data.userId || '123';
+      return Promise.resolve(`Job ${id} job enqueued`);
+    }),
+  };
+
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
-      providers: [QueueService],
+      providers: [
+        QueueService,
+        { provide: getQueueToken('document-processing'), useValue: mockQueue },
+        { provide: getQueueToken('summary'), useValue: mockQueue },
+        { provide: getQueueToken('embedding'), useValue: mockQueue },
+        { provide: getQueueToken('notification'), useValue: mockQueue },
+        { provide: getQueueToken('quality'), useValue: mockQueue },
+      ],
     }).compile();
 
     service = module.get<QueueService>(QueueService);

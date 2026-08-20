@@ -1,22 +1,18 @@
-import { Injectable } from '@nestjs/common';
+import { Processor, WorkerHost } from '@nestjs/bullmq';
+import { Job } from 'bullmq';
+import { Injectable, Logger } from '@nestjs/common';
+import { NotificationJobData } from '../types/queue-jobs.interface';
 
-/**
- * NotificationProcessor
- * 
- * Future responsibilities:
- * - Handle background notification tasks (e.g. email alerts, webhooks, or push notifications).
- * - Bound to BullMQ queue as a processor (e.g. `@Processor('notifications-queue')`).
- * - Send emails to legal teams when document analysis is ready.
- * - Dispatch webhooks to tenant systems when RAG ingestion completes.
- */
+@Processor('notification')
 @Injectable()
-export class NotificationProcessor {
-  /**
-   * Placeholder to process notification jobs.
-   */
-  async process(jobData: { userId: string; message: string; type: string }): Promise<void> {
-    // Future execution:
-    // 1. Resolve user contact information
-    // 2. Call external mail/SMS gateway or webhook runner
+export class NotificationProcessor extends WorkerHost {
+  private readonly logger = new Logger(NotificationProcessor.name);
+
+  async process(job: Job<NotificationJobData>): Promise<void> {
+    const data = job.data || (job as any);
+    const userId = data.userId;
+    const message = data.message;
+    const type = data.type;
+    this.logger.log(`Dispatching notification (${type}) to user ${userId}: ${message}`);
   }
 }

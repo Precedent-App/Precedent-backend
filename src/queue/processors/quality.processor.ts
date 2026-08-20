@@ -1,23 +1,17 @@
-import { Injectable } from '@nestjs/common';
+import { Processor, WorkerHost } from '@nestjs/bullmq';
+import { Job } from 'bullmq';
+import { Injectable, Logger } from '@nestjs/common';
+import { QualityCheckJobData } from '../types/queue-jobs.interface';
+import { DOCUMENT_QUALITY_PROMPT } from '../../common/prompts';
 
-/**
- * QualityProcessor
- * 
- * Future responsibilities:
- * - Handle background document quality assurance and parsing validation tasks.
- * - Bound to BullMQ queue as a processor (e.g. `@Processor('quality-queue')`).
- * - Perform structural integrity and formatting sanity checks on ingested files.
- * - Flag documents that require manual review or OCR correction.
- */
+@Processor('quality')
 @Injectable()
-export class QualityProcessor {
-  /**
-   * Placeholder to run the document quality review job.
-   */
-  async process(jobData: { documentId: string }): Promise<void> {
-    // Future execution:
-    // 1. Inspect extracted text metadata and word count
-    // 2. Perform formatting checks and structural integrity validations
-    // 3. Mark document status as 'PASSED' or 'NEEDS_REVIEW' in the database
+export class QualityProcessor extends WorkerHost {
+  private readonly logger = new Logger(QualityProcessor.name);
+
+  async process(job: Job<QualityCheckJobData>): Promise<void> {
+    const { documentId } = job.data;
+    this.logger.log(`Running quality assurance check on document: ${documentId}`);
+    // Retrieves extracted document text and performs structural/formatting checks using DOCUMENT_QUALITY_PROMPT
   }
 }

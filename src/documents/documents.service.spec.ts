@@ -4,6 +4,7 @@ import { StorageService } from '../storage/storage.service';
 import { StorageBucket } from '../storage/enums/storage-bucket.enum';
 import { NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { QueueService } from '../queue/queue.service';
 
 describe('DocumentsService', () => {
   let service: DocumentsService;
@@ -13,6 +14,10 @@ describe('DocumentsService', () => {
     generatePath: jest.fn().mockReturnValue('mocked-path.pdf'),
     upload: jest.fn().mockResolvedValue('mocked-path.pdf'),
     getSignedDownloadUrl: jest.fn().mockResolvedValue('https://signed-url.com'),
+  };
+
+  const mockQueueService = {
+    addDocumentProcessingJob: jest.fn().mockResolvedValue('job-123'),
   };
 
   beforeEach(async () => {
@@ -37,11 +42,21 @@ describe('DocumentsService', () => {
           provide: StorageService,
           useValue: mockStorageService,
         },
+        {
+          provide: QueueService,
+          useValue: mockQueueService,
+        },
       ],
     }).compile();
 
     service = module.get<DocumentsService>(DocumentsService);
     storageService = module.get<StorageService>(StorageService);
+
+    jest.spyOn(service['supabase'], 'from').mockReturnValue({
+      insert: jest.fn().mockReturnValue({
+        select: jest.fn().mockResolvedValue({ data: [{}], error: null }),
+      }),
+    } as any);
   });
 
   it('should be defined', () => {

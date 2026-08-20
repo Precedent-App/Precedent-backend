@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { StorageService } from './storage.service';
-import { SupabaseModule } from 'src/supabase/supabase.module';
+import { SupabaseModule } from '../supabase/supabase.module';
 
 /**
  * StorageModule

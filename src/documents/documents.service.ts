@@ -6,7 +6,7 @@ import { PDFParse } from 'pdf-parse';
 import { ConfigService } from '@nestjs/config';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { Express } from 'express';
-import { QueueService } from 'src/queue/queue.service';
+import { QueueService } from '../queue/queue.service';
 import { error } from 'console';
 
 @Injectable()

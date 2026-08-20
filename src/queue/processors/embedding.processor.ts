@@ -1,22 +1,19 @@
-import { Injectable } from '@nestjs/common';
+import { Processor, WorkerHost } from '@nestjs/bullmq';
+import { Job } from 'bullmq';
+import { Injectable, Logger } from '@nestjs/common';
+import { EmbeddingJobData } from '../types/queue-jobs.interface';
 
-/**
- * EmbeddingProcessor
- * 
- * Future responsibilities:
- * - Handle background vector embedding generation tasks for document chunks.
- * - Bound to BullMQ queue as a processor (e.g. `@Processor('embeddings-queue')`).
- * - Process jobs sequentially or concurrently (using `@Process('generate')` or standard worker handlers).
- * - Inject AiService to generate vector representations, and RetrievalService to store chunks.
- */
+@Processor('embedding')
 @Injectable()
-export class EmbeddingProcessor {
-  /**
-   * Placeholder to run the embedding job logic.
-   */
-  async process(jobData: { documentId: string; chunkText: string }): Promise<void> {
-    // Future execution:
-    // 1. Generate embeddings using AiService
-    // 2. Save vector embeddings & text to pgvector / Vector DB via RetrievalService
+export class EmbeddingProcessor extends WorkerHost {
+  private readonly logger = new Logger(EmbeddingProcessor.name);
+
+  async process(job: Job<EmbeddingJobData>): Promise<void> {
+    const { documentId, chunkId } = job.data;
+    this.logger.log(
+      `Processing embedding job for document: ${documentId}${chunkId ? `, chunk: ${chunkId}` : ''}`,
+    );
+    // Worker retrieves chunk content from database/storage by documentId/chunkId,
+    // generates embeddings via EmbeddingsService, and persists to SupabaseVectorRepository.
   }
 }

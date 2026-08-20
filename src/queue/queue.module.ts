@@ -26,11 +26,51 @@ import { AiModule } from '../ai/ai.module';
       }),
     }),
     BullModule.registerQueue(
-      { name: 'document-processing' },
-      { name: 'summary' },
-      { name: 'embedding' },
-      { name: 'notification' },
-      { name: 'quality' },
+      {
+        name: 'document-processing',
+        defaultJobOptions: {
+          attempts: 3,
+          backoff: { type: 'exponential', delay: 2000 },
+          removeOnComplete: true,
+          removeOnFail: 100,
+        },
+      },
+      {
+        name: 'summary',
+        defaultJobOptions: {
+          attempts: 3,
+          backoff: { type: 'exponential', delay: 2000 },
+          removeOnComplete: true,
+          removeOnFail: 100,
+        },
+      },
+      {
+        name: 'embedding',
+        defaultJobOptions: {
+          attempts: 3,
+          backoff: { type: 'exponential', delay: 1000 },
+          removeOnComplete: true,
+          removeOnFail: 100,
+        },
+      },
+      {
+        name: 'notification',
+        defaultJobOptions: {
+          attempts: 3,
+          backoff: { type: 'exponential', delay: 1000 },
+          removeOnComplete: true,
+          removeOnFail: 100,
+        },
+      },
+      {
+        name: 'quality',
+        defaultJobOptions: {
+          attempts: 3,
+          backoff: { type: 'exponential', delay: 1000 },
+          removeOnComplete: true,
+          removeOnFail: 100,
+        },
+      },
     ),
     forwardRef(() => DocumentsModule),
     forwardRef(() => SummariesModule),

@@ -3,12 +3,13 @@ import { SupabaseClient } from '@supabase/supabase-js';
 import { SUPABASE_CLIENT } from '../supabase/supabase.provider';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
+import { SummaryJobData } from '../queue/types/queue-jobs.interface';
 
 @Injectable()
 export class SummariesService {
   constructor(
     @Inject(SUPABASE_CLIENT) private readonly supabase: SupabaseClient,
-    @InjectQueue('summary') private readonly summaryQueue: Queue,
+    @InjectQueue('summary') private readonly summaryQueue: Queue<SummaryJobData>,
   ) {}
 
   async getSummary(documentId: string) {
@@ -30,41 +31,11 @@ export class SummariesService {
   }
 
   async requestSummaryGeneration(documentId: string) {
-    // Check document exists and is processed
-    const { data: doc, error } = await this.supabase
-      .from('documents')
-      .select('id, status')
-      .eq('id', documentId)
-      .single();
-
-    if (error || !doc) {
-      throw new NotFoundException(`Document not found: ${documentId}`);
-    }
-
-    // Create a pending summary record
-    const { data: summary, error: insertError } = await this.supabase
-      .from('summaries')
-      .insert({
-        document_id: documentId,
-        content: '',
-        status: 'PENDING',
-      })
-      .select()
-      .single();
-
-    if (insertError) {
-      throw new Error(`Failed to create summary record: ${insertError.message}`);
-    }
-
-    // Add to queue
-    await this.summaryQueue.add('generate-summary', {
-      documentId,
-      summaryId: summary.id,
-    });
+    await this.summaryQueue.add('generate-summary', { documentId });
 
     return {
       message: 'Summary generation started',
-      summaryId: summary.id,
+      documentId,
       status: 'PENDING',
     };
   }
@@ -81,6 +52,32 @@ export class SummariesService {
 
     if (error) {
       throw new Error(`Failed to save summary: ${error.message}`);
+    }
+  }
+
+  async saveSummaryForDocument(documentId: string, content: string) {
+    const { data: existing } = await this.supabase
+      .from('summaries')
+      .select('id')
+      .eq('document_id', documentId)
+      .single();
+
+    if (existing) {
+      await this.saveSummary(existing.id, content);
+    } else {
+      const { error } = await this.supabase
+        .from('summaries')
+        .insert({
+          document_id: documentId,
+          content,
+          status: 'COMPLETED',
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        });
+
+      if (error) {
+        throw new Error(`Failed to save summary: ${error.message}`);
+      }
     }
   }
 
