@@ -1,5 +1,9 @@
+packages:
+  - '.'
+
 allowBuilds:
   '@openrouter/sdk': false
   '@scarf/scarf': true
   msgpackr-extract: true
   unrs-resolver: false
+
