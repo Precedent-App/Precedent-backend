@@ -25,8 +25,8 @@ export default () => ({
     openrouterApiKey: process.env.OPENROUTER_API_KEY || 'placeholder-openrouter-key',
   },
   redis: {
-    host: process.env.REDIS_HOST || 'localhost',
-    port: parseInt(process.env.REDIS_PORT || '6379', 10),
-    password: process.env.REDIS_PASSWORD || '',
+    host: process.env.REDIS_HOST || process.env.REDISHOST || 'localhost',
+    port: parseInt(process.env.REDIS_PORT || process.env.REDISPORT || '6379', 10),
+    password: process.env.REDIS_PASSWORD || process.env.REDISPASSWORD || '',
   },
 });
