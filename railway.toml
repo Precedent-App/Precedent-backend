@@ -1,6 +1,7 @@
 [build]
 builder = "NIXPACKS"
 buildCommand = "pnpm install && pnpm build"
+nixpkgs = ["nodejs_22"]
 
 [deploy]
 startCommand = "pnpm start:prod"
