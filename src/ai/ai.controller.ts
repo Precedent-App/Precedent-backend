@@ -12,7 +12,7 @@ import { ChatRequestDto } from './dto/chat.dto';
 import { ChatResponseDto } from './dto/chat-response.dto';
 import { PRECEDENT_LEGAL_PROMPT } from './prompts/precedent-legal.prompt';
 
-@ApiTags('AI')
+@ApiTags('Internal - AI Provider')
 @Controller('ai')
 export class AiController {
   constructor(private readonly aiService: AiService) {}

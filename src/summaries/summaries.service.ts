@@ -94,4 +94,49 @@ export class SummariesService {
 
     return data.map((chunk) => chunk.content);
   }
+
+  /**
+   * Enqueues an async raw text summarization job (up to 50,000 chars) into BullMQ.
+   */
+  async enqueueTextSummary(userId: string, text: string, title?: string) {
+    const summaryId = `summary-${Date.now()}`;
+    await this.summaryQueue.add('generate-summary', {
+      documentId: summaryId,
+      text,
+      userId,
+      title,
+    } as any);
+
+    return {
+      message: 'Raw text summarization job enqueued successfully.',
+      summaryId,
+      status: 'PENDING',
+    };
+  }
+
+  /**
+   * Retrieves saved legal briefs library for authenticated user.
+   */
+  async getLibrary(userId: string) {
+    const { data, error } = await this.supabase
+      .from('summaries')
+      .select('*')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false });
+
+    if (error || !data || data.length === 0) {
+      // Fallback empty list or sample library contract
+      return [];
+    }
+
+    return data;
+  }
+
+  /**
+   * Returns count of saved summaries for dashboard snapshot calculation.
+   */
+  async getSummariesCount(userId: string): Promise<number> {
+    const library = await this.getLibrary(userId);
+    return library.length;
+  }
 }

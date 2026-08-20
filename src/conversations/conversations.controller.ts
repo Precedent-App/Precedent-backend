@@ -21,7 +21,7 @@ import {
   CreateMessageDto,
 } from './conversations.dto';
 
-@ApiTags('Conversations')
+@ApiTags('Client - Conversations')
 @ApiBearerAuth()
 @Controller('conversations')
 export class ConversationsController {

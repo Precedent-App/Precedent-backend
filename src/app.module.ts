@@ -13,6 +13,9 @@ import { AiModule } from './ai/ai.module';
 import { QueueModule } from './queue/queue.module';
 import { HealthModule } from './health/health.module';
 import { EmbeddingsModule } from './embeddings/embeddings.module';
+import { NotificationsModule } from './notifications/notifications.module';
+import { PlannerModule } from './planner/planner.module';
+import { DashboardModule } from './dashboard/dashboard.module';
 
 /**
  * AppModule
@@ -39,6 +42,9 @@ import { EmbeddingsModule } from './embeddings/embeddings.module';
     RetrievalModule,
     AiModule,
     EmbeddingsModule,
+    NotificationsModule,
+    PlannerModule,
+    DashboardModule,
     QueueModule,
     HealthModule,
   ],

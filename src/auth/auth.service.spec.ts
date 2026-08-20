@@ -245,6 +245,24 @@ describe('AuthService', () => {
     });
   });
 
+  describe('changePassword', () => {
+    it('should change password successfully', async () => {
+      mockSupabaseAuth.updateUser.mockResolvedValue({
+        data: { user: { id: 'user-123', email: 'test@example.com' } },
+        error: null,
+      });
+
+      const result = await service.changePassword('user-123', 'OldPass123!', 'NewPass123!');
+
+      expect(mockSupabaseAuth.updateUser).toHaveBeenCalledWith({ password: 'NewPass123!' });
+      expect(result.message).toContain('Password updated successfully');
+    });
+
+    it('should throw BadRequestException if passwords are missing', async () => {
+      await expect(service.changePassword('user-123', '', '')).rejects.toThrow(BadRequestException);
+    });
+  });
+
   describe('logout', () => {
     it('should log out user successfully', async () => {
       mockSupabaseAuth.signOut.mockResolvedValue({ error: null });

@@ -231,6 +231,41 @@ export class AuthService {
     }
   }
 
+  // CHANGE PASSWORD
+  async changePassword(
+    userId: string,
+    currentPassword: string,
+    newPassword: string,
+  ) {
+    try {
+      if (!currentPassword || !newPassword) {
+        throw new BadRequestException('Current password and new password are required.');
+      }
+
+      // Update user password in Supabase
+      const { data, error } = await this.supabase.auth.updateUser({
+        password: newPassword,
+      });
+
+      if (error) {
+        throw new BadRequestException(error.message);
+      }
+
+      return {
+        message: 'Password updated successfully.',
+        user: this.mapUser(data.user),
+      };
+    } catch (err) {
+      if (err instanceof HttpException) {
+        throw err;
+      }
+      throw new InternalServerErrorException(
+        err.message ||
+          'Authentication service is temporarily unavailable. Please try again later.',
+      );
+    }
+  }
+
   // RESEND OTP/VERIFICATION
   async resendOtp(email: string) {
     try {

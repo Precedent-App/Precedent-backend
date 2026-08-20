@@ -12,6 +12,7 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import {
   ApiTags,
+  ApiBearerAuth,
   ApiOperation,
   ApiConsumes,
   ApiBody,
@@ -23,7 +24,8 @@ import { DocumentsService } from './documents.service';
 // Use a loose any type for the uploaded file to prevent TS errors about Express.Multer
 import { StorageException } from '../storage/exceptions/storage.exception';
 
-@ApiTags('Documents')
+@ApiTags('Client - Documents')
+@ApiBearerAuth()
 @Controller('documents')
 export class DocumentsController {
   constructor(private readonly documentsService: DocumentsService) {}

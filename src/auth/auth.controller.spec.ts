@@ -10,6 +10,7 @@ describe('AuthController', () => {
   const mockAuthService = {
     register: jest.fn().mockResolvedValue({ message: 'Registration successful' }),
     login: jest.fn().mockResolvedValue({ message: 'Login successful' }),
+    changePassword: jest.fn().mockResolvedValue({ message: 'Password updated' }),
     verifyOtp: jest.fn().mockResolvedValue({ message: 'Email verified' }),
     resendOtp: jest.fn().mockResolvedValue({ message: 'OTP resent' }),
     forgotPassword: jest.fn().mockResolvedValue({ message: 'Email sent' }),
@@ -67,6 +68,18 @@ describe('AuthController', () => {
 
       expect(service.login).toHaveBeenCalledWith(dto.email, dto.password);
       expect(result).toEqual({ message: 'Login successful' });
+    });
+  });
+
+  describe('changePassword', () => {
+    it('should delegate changePassword call to authService using req.user', async () => {
+      const req = { user: { id: 'user-123' } };
+      const dto = { currentPassword: 'Old', newPassword: 'New', confirmPassword: 'New' };
+
+      const result = await controller.changePassword(req, dto);
+
+      expect(service.changePassword).toHaveBeenCalledWith('user-123', 'Old', 'New');
+      expect(result).toEqual({ message: 'Password updated' });
     });
   });
 
