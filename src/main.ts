@@ -47,7 +47,7 @@ async function bootstrap() {
   SwaggerModule.setup('api/docs/internal', app, internalDocument);
 
   const port = process.env.PORT ?? 3000;
-  await app.listen(port);
+  await app.listen(port, '0.0.0.0');
   console.log(`Application is running on: http://localhost:${port}/api/v1`);
   console.log(`Client Swagger docs: http://localhost:${port}/api/docs`);
   console.log(`Internal/Full Swagger docs: http://localhost:${port}/api/docs/internal`);
