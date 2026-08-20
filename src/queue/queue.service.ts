@@ -1,40 +1,34 @@
 import { Injectable } from '@nestjs/common';
+import { InjectQueue } from '@nestjs/bullmq';
+import { Queue } from 'bullmq';
 
-/**
- * QueueService
- * 
- * Future responsibilities:
- * - Wrap BullMQ queue interactions to expose clean methods for other modules to enqueue background jobs.
- * - Manage queue connections and job options (e.g. retries, backoff, delays, priorities).
- * - Expose queue metrics and job status monitoring.
- */
+
 @Injectable()
 export class QueueService {
-  /**
-   * Placeholder to add an embedding job to the queue.
-   */
-  async addEmbeddingJob(documentId: string, chunkText: string): Promise<string> {
-    return `QueueService.addEmbeddingJob placeholder for document: ${documentId} (job enqueued)`;
+  constructor(
+    @InjectQueue('document-processing') private documentQueue: Queue,
+    @InjectQueue('summary') private summaryQueue: Queue,
+    @InjectQueue('embedding') private embeddingQueue: Queue,
+    @InjectQueue('notification') private notificationQueue: Queue,
+    @InjectQueue('quality') private qualityQueue: Queue,
+  ) {}
+  async addDocumentProcessingJob(documentId: string) {
+    return this.documentQueue.add('process', { documentId });
+  }
+   
+  async addEmbeddingJob(documentId: string, chunkText: string) {
+    return this.embeddingQueue.add('embed', { documentId, chunkText });
   }
 
-  /**
-   * Placeholder to add a summarization job to the queue.
-   */
-  async addSummaryJob(documentId: string): Promise<string> {
-    return `QueueService.addSummaryJob placeholder for document: ${documentId} (job enqueued)`;
+  async addSummaryJob(documentId: string) {
+    return this.summaryQueue.add('summarize', { documentId });
   }
 
-  /**
-   * Placeholder to add a notification job to the queue.
-   */
-  async addNotificationJob(userId: string, message: string, type: string): Promise<string> {
-    return `QueueService.addNotificationJob placeholder for user: ${userId} (job enqueued)`;
+  async addNotificationJob(userId: string, message: string, type: string) {
+    return this.notificationQueue.add('notify', { userId, message, type });
   }
 
-  /**
-   * Placeholder to add a document quality assurance check job to the queue.
-   */
-  async addQualityCheckJob(documentId: string): Promise<string> {
-    return `QueueService.addQualityCheckJob placeholder for document: ${documentId} (job enqueued)`;
+  async addQualityCheckJob(documentId: string) {
+    return this.qualityQueue.add('check', { documentId });
   }
 }

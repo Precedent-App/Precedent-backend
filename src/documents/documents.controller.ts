@@ -19,6 +19,8 @@ import {
   ApiParam,
 } from '@nestjs/swagger';
 import { DocumentsService } from './documents.service';
+// Avoid using Express.Multer.File type which may not be available in some @types packages
+// Use a loose any type for the uploaded file to prevent TS errors about Express.Multer
 import { StorageException } from '../storage/exceptions/storage.exception';
 
 @ApiTags('Documents')
@@ -54,7 +56,7 @@ export class DocumentsController {
   })
   @ApiResponse({ status: 400, description: 'Invalid file upload or storage error.' })
   async uploadFile(
-    @UploadedFile() file: Express.Multer.File,
+    @UploadedFile() file: any,
   ): Promise<{ id: string; path: string; name: string }> {
     if (!file) {
       throw new BadRequestException('File is required');

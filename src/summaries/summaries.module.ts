@@ -1,17 +1,16 @@
-import { Module } from '@nestjs/common';
+import { Module, forwardRef } from '@nestjs/common';
 import { SummariesController } from './summaries.controller';
 import { SummariesService } from './summaries.service';
+import { SupabaseModule } from '../supabase/supabase.module';
+import { QueueModule } from '../queue/queue.module';
+import { AiModule } from '../ai/ai.module';
 
-/**
- * SummariesModule
- * 
- * Future responsibilities:
- * - Register SummariesController and SummariesService.
- * - Import QueueModule to trigger async background LLM summaries.
- * - Import AIModule for synchronous/in-thread completions.
- * - Export SummariesService for ingestion pipeline coordination.
- */
 @Module({
+  imports: [
+    SupabaseModule,
+    forwardRef(() => QueueModule),
+    forwardRef(() => AiModule),
+  ],
   controllers: [SummariesController],
   providers: [SummariesService],
   exports: [SummariesService],

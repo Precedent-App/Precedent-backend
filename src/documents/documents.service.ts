@@ -2,10 +2,12 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { StorageService } from '../storage/storage.service';
 import { StorageBucket } from '../storage/enums/storage-bucket.enum';
 import { randomUUID } from 'crypto';
-import * as pdf from 'pdf-parse';
+import { PDFParse } from 'pdf-parse';
 import { ConfigService } from '@nestjs/config';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { Express } from 'express';
+import { QueueService } from 'src/queue/queue.service';
+import { error } from 'console';
 
 @Injectable()
 export class DocumentsService {
@@ -14,7 +16,9 @@ export class DocumentsService {
 
   constructor(
     private configService: ConfigService,
-    private readonly storageService: StorageService){
+    private readonly storageService: StorageService,
+    private readonly queueService: QueueService
+  ){
     const supabaseUrl = this.configService.get<string>('supabase.url')!;
     const supabaseKey = this.configService.get<string>('supabase.serviceRoleKey')!;
 
@@ -73,13 +77,23 @@ export class DocumentsService {
 
     this.mockDb.set(docId, documentRecord);
 
-    await this.supabase.from('document').insert({
+    const { data, error } = await 
+    this.supabase
+    .from('documents')
+    .insert({
       id: docId,
       user_id: userId,
       name: file.originalname,
       file_url: path,
       status: 'PENDING',
-    });
+    })
+    .select();
+
+    if (error) {
+      throw error;
+    }
+
+    await this.queueService.addDocumentProcessingJob(docId);
 
     return documentRecord;
   }
@@ -116,28 +130,37 @@ export class DocumentsService {
         doc.file_url
       );
 
-      const data = await (pdf as any)(pdfBuffer);
-      const cleanedText = data.text.replace(/\s+/g, ' ').trim();
-      if (!cleanedText) throw new Error('No text found in PDF');
+      const parser = new PDFParse({
+        data: pdfBuffer
+      })
+      try {
+        const data = await parser.getText();
+        
+        const cleanedText = data.text.replace(/\u0000/g, '').replace(/\s+/g, ' ').trim();
+        if (!cleanedText) throw new Error('No text found in PDF');
 
-      const chunks = this.chunkText(cleanedText);
+        const chunks = this.chunkText(cleanedText);
 
-      const rowsToInsert = chunks.map((content, i) => ({
-        document_id: documentId,
-        chunk_index: i,
-        content: content,
-        metadata: { source: 'pdf', words: content.split(' ').length }
-      }));
+        const rowsToInsert = chunks.map((content, i) => ({
+          document_id: documentId,
+          chunk_index: i,
+          content: content,
+          metadata: { source: 'pdf', words: content.split(' ').length }
+        }));
 
-      const { error: insertError } = await this.supabase.from('document_chunks').insert(rowsToInsert);
-      if (insertError) throw insertError;
+        const { error: insertError } = await this.supabase.from('document_chunks').insert(rowsToInsert);
+        if (insertError) throw insertError;
 
-      await this.supabase.from('documents').update({ status: 'PROCESSED' }).eq('id', documentId);
-      this.mockDb.set(documentId, { ...this.mockDb.get(documentId)!, status: 'PROCESSED' });
-      
-      console.log(`✅ Document ${documentId} processed: ${chunks.length} chunks saved`)
-      return { success: true, chunksCreated: chunks.length };
+        await this.supabase.from('documents').update({ status: 'PROCESSED' }).eq('id', documentId);
+        this.mockDb.set(documentId, { ...this.mockDb.get(documentId)!, status: 'PROCESSED' });
+        
+        console.log(`✅ Document ${documentId} processed: ${chunks.length} chunks saved`)
+        return { success: true, chunksCreated: chunks.length };
 
+  
+      } finally{
+        await parser.destroy();
+      }
     } catch (error) {
       console.error('Processing failed:', error);
       await this.supabase.from('documents').update({ status: 'FAILED' }).eq('id', documentId);
