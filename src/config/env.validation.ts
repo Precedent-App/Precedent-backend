@@ -7,13 +7,11 @@
  * - Typically uses class-validator with class-transformer, or a schema library like Zod/Joi.
  */
 export function validateEnv(config: Record<string, any>): Record<string, any> {
-  // Placeholder validation logic:
-  // In production, we will parse the config using a validator to ensure all required fields are populated.
-  
   const requiredEnvVars = [
-    // 'DATABASE_HOST',
-    // 'SUPABASE_URL',
-    // 'OPENROUTER_API_KEY',
+    'SUPABASE_URL',
+    'SUPABASE_ANON_KEY',
+    'SUPABASE_SERVICE_ROLE_KEY',
+    'OPENROUTER_API_KEY',
   ];
 
   for (const envVar of requiredEnvVars) {

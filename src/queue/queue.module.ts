@@ -10,6 +10,9 @@ import { DocumentProcessor } from './processors/document.processor';
 import { DocumentsModule } from '../documents/documents.module';
 import { SummariesModule } from '../summaries/summaries.module';
 import { AiModule } from '../ai/ai.module';
+import { EmbeddingsModule } from '../embeddings/embeddings.module';
+import { SupabaseModule } from '../supabase/supabase.module';
+import { NotificationsModule } from '../notifications/notifications.module';
 
 
 @Module({
@@ -75,6 +78,9 @@ import { AiModule } from '../ai/ai.module';
     forwardRef(() => DocumentsModule),
     forwardRef(() => SummariesModule),
     forwardRef(() => AiModule),
+    EmbeddingsModule,
+    SupabaseModule,
+    NotificationsModule,
   ],
   providers: [
     QueueService,

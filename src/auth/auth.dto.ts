@@ -158,6 +158,14 @@ export class ResetPasswordDto {
   })
   @IsNotEmpty()
   new_password!: string;
+
+  @ApiPropertyOptional({ description: 'Access token from the Supabase password recovery session' })
+  @IsOptional()
+  access_token?: string;
+
+  @ApiPropertyOptional({ description: 'Refresh token from the Supabase password recovery session' })
+  @IsOptional()
+  refresh_token?: string;
 }
 
 export class ResendOtpDto {

@@ -1,3 +1,4 @@
+import { NotificationCategory } from '../../notifications/dto/notification-response.dto';
 export interface DocumentProcessingJobData {
   documentId: string;
   userId?: string;
@@ -10,6 +11,10 @@ export interface EmbeddingJobData {
 
 export interface SummaryJobData {
   documentId: string;
+  userId?: string;
+  summaryId?: string;
+  text?: string;
+  title?: string;
 }
 
 export interface QualityCheckJobData {
@@ -19,5 +24,5 @@ export interface QualityCheckJobData {
 export interface NotificationJobData {
   userId: string;
   message: string;
-  type: string;
+  type: NotificationCategory;
 }

@@ -16,6 +16,7 @@ import { EmbeddingsModule } from './embeddings/embeddings.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { PlannerModule } from './planner/planner.module';
 import { DashboardModule } from './dashboard/dashboard.module';
+import { ChatModule } from './chat/chat.module';
 
 /**
  * AppModule
@@ -45,6 +46,7 @@ import { DashboardModule } from './dashboard/dashboard.module';
     NotificationsModule,
     PlannerModule,
     DashboardModule,
+    ChatModule,
     QueueModule,
     HealthModule,
   ],

@@ -1,15 +1,8 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, InternalServerErrorException, Inject } from '@nestjs/common';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { SUPABASE_CLIENT } from '../supabase/supabase.provider';
+import { UpdateProfileDto } from './dto/update-profile.dto';
 
-/**
- * UsersService
- * 
- * Future responsibilities:
- * - Retrieve user profile details by ID, email, or external identifier.
- * - Create and provision new user profiles upon external sign-up/registration.
- * - Manage user settings, preferences, and custom layout states.
- * - Synchronize metadata with Supabase authentication database.
- * - Handle user roles (e.g. Attorney, Paralegal, Administrator) and custom permissions.
- */
 export interface UserProfile {
   id: string;
   fullName: string;
@@ -21,58 +14,71 @@ export interface UserProfile {
   country: string;
   isInLawSchool: boolean;
   avatarUrl: string;
+  isPremium: boolean;
 }
 
 @Injectable()
 export class UsersService {
-  private profiles = new Map<string, UserProfile>();
+  constructor(@Inject(SUPABASE_CLIENT) private readonly supabase: SupabaseClient) {}
 
-  private getOrCreateProfile(userId: string): UserProfile {
-    if (!this.profiles.has(userId)) {
-      this.profiles.set(userId, {
-        id: userId,
-        fullName: 'Abel Dan',
-        email: 'abeldan@gmail.com',
-        phone: '+234 812 8075 982',
-        gender: 'Male',
-        academicLevel: 'LL.B. Candidate',
-        school: 'University of Ilesa',
-        country: 'Nigeria',
-        isInLawSchool: true,
-        avatarUrl: 'https://example.com/avatar.jpg',
-      });
+  private mapProfile(row: any): UserProfile {
+    return {
+      id: row.id,
+      fullName: row.full_name ?? '',
+      email: row.email ?? '',
+      phone: row.phone ?? '',
+      gender: row.gender ?? '',
+      academicLevel: row.academic_level ?? '',
+      school: row.school ?? '',
+      country: row.country ?? '',
+      isInLawSchool: row.is_in_law_school ?? false,
+      avatarUrl: row.avatar_url ?? '',
+      isPremium: row.is_premium ?? false,
+    };
+  }
+
+  async getProfile(userId: string, email = ''): Promise<UserProfile> {
+    const { data, error } = await this.supabase
+      .from('profiles')
+      .select('*')
+      .eq('id', userId)
+      .maybeSingle();
+    if (error) throw new InternalServerErrorException(`Could not load profile: ${error.message}`);
+    if (data) return this.mapProfile(data);
+
+    const { data: created, error: insertError } = await this.supabase
+      .from('profiles')
+      .upsert({ id: userId, email }, { onConflict: 'id' })
+      .select('*')
+      .single();
+    if (insertError) throw new InternalServerErrorException(`Could not create profile: ${insertError.message}`);
+    return this.mapProfile(created);
+  }
+
+  async updateProfile(userId: string, updateDto: Partial<UpdateProfileDto>, email = ''): Promise<UserProfile> {
+    const patch: Record<string, unknown> = {};
+    const fields: Record<string, string> = {
+      fullName: 'full_name', phone: 'phone', gender: 'gender',
+      academicLevel: 'academic_level', school: 'school', country: 'country',
+      isInLawSchool: 'is_in_law_school', avatarUrl: 'avatar_url',
+    };
+    for (const [key, column] of Object.entries(fields)) {
+      if (updateDto[key] !== undefined) patch[column] = updateDto[key];
     }
-    return this.profiles.get(userId)!;
+    const { data, error } = await this.supabase
+      .from('profiles')
+      .upsert({ id: userId, email, ...patch }, { onConflict: 'id' })
+      .select('*')
+      .single();
+    if (error) throw new InternalServerErrorException(`Could not update profile: ${error.message}`);
+    return this.mapProfile(data);
   }
 
-  /**
-   * Get user profile by authenticated user ID.
-   */
-  async getProfile(userId: string): Promise<UserProfile> {
-    return this.getOrCreateProfile(userId);
+  async findOne(id: string, email = ''): Promise<UserProfile> {
+    return this.getProfile(id, email);
   }
 
-  /**
-   * Update user profile by authenticated user ID.
-   */
-  async updateProfile(userId: string, updateDto: Partial<UserProfile>): Promise<UserProfile> {
-    const profile = this.getOrCreateProfile(userId);
-    const updated = { ...profile, ...updateDto };
-    this.profiles.set(userId, updated);
-    return updated;
-  }
-
-  /**
-   * Placeholder to retrieve user profile by ID.
-   */
-  async findOne(id: string): Promise<string> {
-    return `UsersService.findOne placeholder for user: ${id}`;
-  }
-
-  /**
-   * Placeholder to update user profile.
-   */
-  async update(id: string): Promise<string> {
-    return `UsersService.update placeholder for user: ${id}`;
+  async update(id: string, dto: UpdateProfileDto): Promise<UserProfile> {
+    return this.updateProfile(id, dto);
   }
 }

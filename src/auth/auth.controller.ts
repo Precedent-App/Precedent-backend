@@ -1,7 +1,8 @@
-import { Controller, Post, Body, Res, Req } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
+import { Controller, Post, Body, Req, UseGuards, BadRequestException } from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { AuthService } from './auth.service';
 import { RegisterDto, LoginDto, VerifyOtpDto, ForgetPasswordDto, ResetPasswordDto, ResendOtpDto, ChangePasswordDto } from './auth.dto';
+import { SupabaseAuthGuard } from '../common/guards/supabase-auth.guard';
 
 @ApiTags('Client - Auth')
 @Controller('auth')
@@ -25,12 +26,13 @@ export class AuthController {
   }
 
   @Post('change-password')
+  @UseGuards(SupabaseAuthGuard)
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'Change password for authenticated user' })
   @ApiResponse({ status: 200, description: 'Password changed successfully.' })
   @ApiResponse({ status: 400, description: 'Password policy validation failed or invalid current password.' })
   async changePassword(@Req() req: any, @Body() dto: ChangePasswordDto) {
-    const userId = req.user?.id || req.headers['x-user-id'] || 'user-default';
-    return this.authService.changePassword(userId, dto.currentPassword, dto.newPassword);
+    return this.authService.changePassword(req.user.id, req.user.email, dto.currentPassword, dto.newPassword);
   }
 
   @Post('verify-otp')
@@ -59,15 +61,21 @@ export class AuthController {
   @ApiOperation({ summary: 'Reset password using token' })
   @ApiResponse({ status: 200, description: 'Password reset successfully.' })
   async resetPassword(@Body() dto: ResetPasswordDto, @Req() req: any){
-    const accessToken = req.cookies['access_token'];
-    const refreshToken = req.cookies['refresh_token'];
+    const accessToken = dto.access_token || req.cookies?.access_token;
+    const refreshToken = dto.refresh_token || req.cookies?.refresh_token;
+    if (!accessToken || !refreshToken) {
+      throw new BadRequestException('Recovery access and refresh tokens are required.');
+    }
     return this.authService.resetPassword(accessToken,refreshToken, dto.new_password);
   }
 
   @Post('logout')
+  @UseGuards(SupabaseAuthGuard)
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'Log out authenticated user session' })
   @ApiResponse({ status: 200, description: 'Session ended successfully.' })
-  async logout(){
-    return this.authService.logout();
+  async logout(@Req() req: any){
+    const accessToken = req.headers.authorization?.replace(/^Bearer\s+/i, '');
+    return this.authService.logout(accessToken);
   }
 }

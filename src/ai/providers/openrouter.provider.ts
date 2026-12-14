@@ -23,8 +23,8 @@ export class OpenRouterProvider implements IAiProvider {
   private readonly model: string;
 
   constructor(private readonly configService: ConfigService) {
-    const apiKey = this.configService.get<string>('OPENROUTER_API_KEY');
-    const configuredModel = this.configService.get<string>('AI_MODEL');
+    const apiKey = this.configService.get<string>('ai.openrouterApiKey');
+    const configuredModel = this.configService.get<string>('ai.model') ?? this.configService.get<string>('AI_MODEL');
     this.model =
       configuredModel && configuredModel.trim() !== ''
         ? configuredModel
@@ -111,7 +111,7 @@ export class OpenRouterProvider implements IAiProvider {
    * Check provider connectivity and configuration status.
    */
   async healthCheck(): Promise<{ ok: boolean; message?: string }> {
-    const apiKey = this.configService.get<string>('OPENROUTER_API_KEY');
+    const apiKey = this.configService.get<string>('ai.openrouterApiKey');
     if (!apiKey || apiKey === 'placeholder-openrouter-key') {
       return {
         ok: false,
@@ -153,7 +153,7 @@ export class OpenRouterProvider implements IAiProvider {
       `Sending embeddings request — model: "${resolvedModel}", inputs: ${inputCount}`,
     );
 
-    const apiKey = this.configService.get<string>('OPENROUTER_API_KEY');
+    const apiKey = this.configService.get<string>('ai.openrouterApiKey');
     if (!apiKey) {
       throw new AiProcessingException(
         'OpenRouterProvider: OPENROUTER_API_KEY is not defined in environment configuration.',

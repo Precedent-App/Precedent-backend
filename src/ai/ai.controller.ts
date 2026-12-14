@@ -5,12 +5,14 @@ import {
   Body,
   HttpCode,
   HttpStatus,
+  UseGuards,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBody } from '@nestjs/swagger';
 import { AiService } from './ai.service';
 import { ChatRequestDto } from './dto/chat.dto';
 import { ChatResponseDto } from './dto/chat-response.dto';
 import { PRECEDENT_LEGAL_PROMPT } from './prompts/precedent-legal.prompt';
+import { SupabaseAuthGuard } from '../common/guards/supabase-auth.guard';
 
 @ApiTags('Internal - AI Provider')
 @Controller('ai')
@@ -18,6 +20,7 @@ export class AiController {
   constructor(private readonly aiService: AiService) {}
 
   @Post('chat')
+  @UseGuards(SupabaseAuthGuard)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Generate an AI response based on a prompt' })
   @ApiBody({ type: ChatRequestDto })

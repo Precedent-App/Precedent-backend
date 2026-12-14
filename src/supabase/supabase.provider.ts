@@ -8,12 +8,14 @@ export const SupabaseProvider: Provider = {
     provide: SUPABASE_CLIENT,
     inject: [ConfigService],
     useFactory: (configService: ConfigService): SupabaseClient => {
-        const url = configService.get<string>('SUPABASE_URL');
-        const key = configService.get<string>('SUPABASE_SERVICE_ROLE_KEY');
+        const url = configService.get<string>('supabase.url');
+        const key = configService.get<string>('supabase.serviceRoleKey');
 
         if (!url || !key) {
             throw new Error('Missing Supabase credentials');
         }
-        return createClient(url, key);
+        return createClient(url, key, {
+            auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+        });
     }
 };

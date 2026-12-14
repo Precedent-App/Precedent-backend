@@ -1,28 +1,34 @@
 import { Injectable } from '@nestjs/common';
+import { AiService } from '../ai/ai.service';
+import { ConversationsService } from '../conversations/conversations.service';
+import { RetrievalService } from '../retrieval/retrieval.service';
+import { PRECEDENT_LEGAL_PROMPT } from '../ai/prompts/precedent-legal.prompt';
 
-/**
- * ChatService
- * 
- * Future responsibilities:
- * - Manage user chat sessions and legal research conversations.
- * - Retrieve and format historical messages for conversational context.
- * - Coordinate Retrieval (RAG) to find relevant document chunks for user queries.
- * - Orchestrate prompt formatting and invoke AIService for answers.
- * - Store user feedback, adjustments, and citations for compliance/audit trails.
- */
 @Injectable()
 export class ChatService {
-  /**
-   * Placeholder to initiate or run a chat interaction.
-   */
-  async sendMessage(conversationId: string, message: string): Promise<string> {
-    return `ChatService.sendMessage placeholder for conversation: ${conversationId}, prompt: "${message}"`;
+  constructor(
+    private readonly aiService: AiService,
+    private readonly conversationsService: ConversationsService,
+    private readonly retrievalService: RetrievalService,
+  ) {}
+
+  async sendMessage(userId: string, conversationId: string, message: string): Promise<string> {
+    await this.conversationsService.findOne(userId, conversationId);
+    await this.conversationsService.addMessage(userId, conversationId, { role: 'user', content: message });
+    const matches = await this.retrievalService.retrieveForUser(userId, message, { topK: 5 });
+    const context = matches.map((match, index) => `[${index + 1}] ${match.content}`).join('\n\n');
+    const prompt = [
+      PRECEDENT_LEGAL_PROMPT,
+      context ? `Relevant passages from the user's documents:\n${context}` : 'No relevant passages were found in the user\'s uploaded documents.',
+      `Research question:\n${message}`,
+      'When using a passage, cite it by its bracketed number. Do not claim a passage supports a point unless it says so.',
+    ].join('\n\n');
+    const answer = await this.aiService.generateText(prompt, 'You are a careful Nigerian legal research assistant.');
+    await this.conversationsService.addMessage(userId, conversationId, { role: 'assistant', content: answer });
+    return answer;
   }
 
-  /**
-   * Placeholder to retrieve messages from a session.
-   */
-  async getHistory(conversationId: string): Promise<string[]> {
-    return [`ChatService.getHistory placeholder for conversation: ${conversationId}`];
+  async getHistory(userId: string, conversationId: string): Promise<any[]> {
+    return this.conversationsService.getMessages(userId, conversationId);
   }
 }

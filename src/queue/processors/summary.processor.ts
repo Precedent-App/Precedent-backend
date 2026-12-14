@@ -19,20 +19,15 @@ export class SummaryProcessor extends WorkerHost {
   }
 
   async process(job: Job<SummaryJobData>): Promise<void> {
-    const { documentId } = job.data;
+    const { documentId, userId, summaryId, text } = job.data;
+    let ownerId = userId;
 
-    this.logger.log(`Generating summary for document: ${documentId}`);
+    this.logger.log(`Generating summary for ${summaryId ? `text job ${summaryId}` : `document ${documentId}`}`);
 
     try {
+      if (!text) ownerId = await this.summariesService.ensurePendingDocumentSummary(documentId, userId);
       // 1. Get all chunks for this document
-      const chunks = await this.summariesService.getChunksForDocument(documentId);
-
-      if (chunks.length === 0) {
-        throw new Error(`No chunks found for document: ${documentId}`);
-      }
-
-      // 2. Combine chunks into text
-      const fullText = chunks.join('\n\n');
+      const fullText = text ?? (await this.summariesService.getChunksForDocument(documentId, ownerId)).join('\n\n');
 
       // 3. Build prompt using prompt template
       const prompt = LEGAL_SUMMARY_PROMPT(fullText);
@@ -44,11 +39,14 @@ export class SummaryProcessor extends WorkerHost {
       );
 
       // 5. Save summary record directly by documentId
-      await this.summariesService.saveSummaryForDocument(documentId, summary);
+      if (summaryId) await this.summariesService.saveTextSummary(summaryId, summary);
+      else await this.summariesService.saveSummaryForDocument(documentId, ownerId, summary);
 
-      this.logger.log(`Summary generated successfully for document: ${documentId}`);
+      this.logger.log(`Summary generated successfully for ${summaryId ? `text job ${summaryId}` : `document ${documentId}`}`);
 
     } catch (error) {
+      if (summaryId) await this.summariesService.markSummaryFailed(summaryId);
+      else if (ownerId) await this.summariesService.markDocumentSummaryFailed(documentId, ownerId);
       this.logger.error(
         `Failed to generate summary for document: ${documentId}`,
         error instanceof Error ? error.message : String(error),

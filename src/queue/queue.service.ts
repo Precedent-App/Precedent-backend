@@ -67,7 +67,7 @@ export class QueueService {
     return this.enqueueSummary({ documentId });
   }
 
-  async addNotificationJob(userId: string, message: string, type: string) {
+  async addNotificationJob(userId: string, message: string, type: NotificationJobData['type']) {
     return this.enqueueNotification({ userId, message, type });
   }
 

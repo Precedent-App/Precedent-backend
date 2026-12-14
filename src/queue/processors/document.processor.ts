@@ -28,14 +28,14 @@ export class DocumentProcessor extends WorkerHost {
     this.logger.log(`Orchestrating downstream workers for document: ${documentId}`);
 
     await this.queueService.enqueueEmbedding({ documentId });
-    await this.queueService.enqueueSummary({ documentId });
+    await this.queueService.enqueueSummary({ documentId, userId });
     await this.queueService.enqueueQualityCheck({ documentId });
 
     if (userId) {
       await this.queueService.enqueueNotification({
         userId,
         message: `Document processing completed for document ID ${documentId}`,
-        type: 'PROCESSING_COMPLETE',
+        type: 'course_update',
       });
     }
   }

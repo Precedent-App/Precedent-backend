@@ -16,13 +16,13 @@ export default () => ({
     name: process.env.DATABASE_NAME || 'precedent_db',
   },
   supabase: {
-    url: process.env.SUPABASE_URL || 'https://placeholder.supabase.co',
-    anonKey: process.env.SUPABASE_ANON_KEY || 'placeholder-anon-key',
-    serviceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY || 'placeholder-service-key',
+    url: process.env.SUPABASE_URL || '',
+    anonKey: process.env.SUPABASE_ANON_KEY || '',
+    serviceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY || '',
     bucket: process.env.SUPABASE_BUCKET || 'raw-documents',
   },
   ai: {
-    openrouterApiKey: process.env.OPENROUTER_API_KEY || 'placeholder-openrouter-key',
+    openrouterApiKey: process.env.OPENROUTER_API_KEY || '',
   },
   redis: {
     host: process.env.REDIS_HOST || process.env.REDISHOST || 'localhost',

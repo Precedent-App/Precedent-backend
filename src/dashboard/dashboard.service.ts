@@ -28,7 +28,7 @@ export class DashboardService {
       summariesCount,
       progressPercentage,
       nextExam: nextExam ? { title: nextExam.title, date: nextExam.date } : null,
-      isPremium: true,
+      isPremium: profile.isPremium,
     };
   }
 }

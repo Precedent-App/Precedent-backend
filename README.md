@@ -154,3 +154,15 @@ Run Lint rules:
 ```bash
 pnpm run lint
 ```
+
+## Authentication and persisted data
+
+Private API routes require `Authorization: Bearer <Supabase access token>`. The API validates the token with Supabase Auth and uses its verified user ID for profile, document, summary, conversation, planner, notification, and retrieval queries. Client supplied user ID headers are not used for identity.
+
+Apply `supabase/migrations/20261214000000_user_data_persistence.sql` to the Supabase project before starting the updated API. It creates the persisted user data tables, indexes, vector column, and owner based row-level security policies. Existing deployments can run the migration through the Supabase SQL editor or Supabase CLI.
+
+Set `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, and `OPENROUTER_API_KEY` in the server environment. Keep the service role key on the server only. Redis connection settings are also required for background processing.
+
+## AI-assisted development
+
+Antigravity and OpenAI Codex were used as AI assistants during development of this project.

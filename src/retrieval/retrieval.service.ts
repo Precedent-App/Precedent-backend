@@ -1,4 +1,6 @@
-import { Injectable, Logger, BadRequestException } from '@nestjs/common';
+import { Injectable, Logger, BadRequestException, Inject, InternalServerErrorException } from '@nestjs/common';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { SUPABASE_CLIENT } from '../supabase/supabase.provider';
 import { EmbeddingService } from '../embeddings/embeddings.service';
 import { VectorSearchRepository } from './repositories/vector-search.repository';
 import { RetrievalResult } from './interfaces/retrieval-result.interface';
@@ -24,9 +26,21 @@ export class RetrievalService {
   private readonly logger = new Logger(RetrievalService.name);
 
   constructor(
+    @Inject(SUPABASE_CLIENT) private readonly supabase: SupabaseClient,
     private readonly embeddingService: EmbeddingService,
     private readonly vectorSearchRepository: VectorSearchRepository,
   ) {}
+
+  async retrieveForUser(userId: string, query: string, options?: RetrievalOptions): Promise<RetrievalResult[]> {
+    const { data, error } = await this.supabase.from('documents').select('id').eq('user_id', userId);
+    if (error) throw new InternalServerErrorException(`Could not scope retrieval to user documents: ${error.message}`);
+    const ownedIds = (data ?? []).map((document) => document.id);
+    const allowedIds = options?.documentIds
+      ? ownedIds.filter((id) => options.documentIds!.includes(id))
+      : ownedIds;
+    if (!allowedIds.length) return [];
+    return this.retrieveRelevantChunks(query, { ...options, documentIds: allowedIds });
+  }
 
   /**
    * Retrieve top relevant document chunks matching the query string.

@@ -6,7 +6,9 @@ import {
   InternalServerErrorException,
   HttpException,
 } from '@nestjs/common';
-import { SupabaseClient } from '@supabase/supabase-js';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { ConfigService } from '@nestjs/config';
+import { createClient } from '@supabase/supabase-js';
 import { SUPABASE_CLIENT } from '../supabase/supabase.provider';
 import { UserRole } from './auth.dto';
 
@@ -14,7 +16,16 @@ import { UserRole } from './auth.dto';
 export class AuthService {
   constructor(
     @Inject(SUPABASE_CLIENT) private readonly supabase: SupabaseClient,
+    private readonly configService: ConfigService,
   ) {}
+
+  private createPublicAuthClient() {
+    return createClient(
+      this.configService.get<string>('supabase.url')!,
+      this.configService.get<string>('supabase.anonKey')!,
+      { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } },
+    );
+  }
 
   /**
    * Helper to map raw Supabase user object to a clean, minimal contract.
@@ -57,8 +68,11 @@ export class AuthService {
           `Invalid role: "${role}". Valid options are: ${Object.values(UserRole).join(', ')}`,
         );
       }
+      if (role === UserRole.ADMIN) {
+        throw new BadRequestException('Administrator accounts cannot be created through public registration.');
+      }
 
-      const { data, error } = await this.supabase.auth.signUp({
+      const { data, error } = await this.createPublicAuthClient().auth.signUp({
         email,
         password,
         options: {
@@ -92,7 +106,7 @@ export class AuthService {
   // LOGIN
   async login(email: string, password: string) {
     try {
-      const { data, error } = await this.supabase.auth.signInWithPassword({
+      const { data, error } = await this.createPublicAuthClient().auth.signInWithPassword({
         email,
         password,
       });
@@ -120,7 +134,7 @@ export class AuthService {
   // VERIFY OTP
   async verifyOtp(email: string, token: string) {
     try {
-      const { data, error } = await this.supabase.auth.verifyOtp({
+      const { data, error } = await this.createPublicAuthClient().auth.verifyOtp({
         email,
         token,
         type: 'signup',
@@ -149,7 +163,7 @@ export class AuthService {
   // FORGOT PASSWORD
   async forgotPassword(email: string) {
     try {
-      const { error } = await this.supabase.auth.resetPasswordForEmail(email);
+      const { error } = await this.createPublicAuthClient().auth.resetPasswordForEmail(email);
 
       if (error) {
         throw new BadRequestException(error.message);
@@ -176,7 +190,8 @@ export class AuthService {
     newPassword: string,
   ) {
     try {
-      const { error: sessionError } = await this.supabase.auth.setSession({
+      const publicAuth = this.createPublicAuthClient().auth;
+      const { error: sessionError } = await publicAuth.setSession({
         access_token: accessToken,
         refresh_token: refreshToken,
       });
@@ -185,7 +200,7 @@ export class AuthService {
         throw new UnauthorizedException(sessionError.message);
       }
 
-      const { data, error } = await this.supabase.auth.updateUser({
+      const { data, error } = await publicAuth.updateUser({
         password: newPassword,
       });
 
@@ -209,31 +224,16 @@ export class AuthService {
   }
 
   // LOGOUT
-  async logout() {
-    try {
-      const { error } = await this.supabase.auth.signOut();
-
-      if (error) {
-        throw new UnauthorizedException(error.message);
-      }
-
-      return {
-        message: 'Logged out successfully',
-      };
-    } catch (err) {
-      if (err instanceof HttpException) {
-        throw err;
-      }
-      throw new InternalServerErrorException(
-        err.message ||
-          'Authentication service is temporarily unavailable. Please try again later.',
-      );
-    }
+  async logout(accessToken: string) {
+    const { error } = await this.supabase.auth.admin.signOut(accessToken, 'local');
+    if (error) throw new InternalServerErrorException(`Could not revoke the session: ${error.message}`);
+    return { message: 'Logged out successfully. Discard the access and refresh tokens on the client.' };
   }
 
   // CHANGE PASSWORD
   async changePassword(
     userId: string,
+    email: string,
     currentPassword: string,
     newPassword: string,
   ) {
@@ -242,14 +242,13 @@ export class AuthService {
         throw new BadRequestException('Current password and new password are required.');
       }
 
-      // Update user password in Supabase
-      const { data, error } = await this.supabase.auth.updateUser({
-        password: newPassword,
-      });
+      if (!email) throw new UnauthorizedException('Authenticated account email is unavailable.');
+      const verifyClient = this.createPublicAuthClient();
+      const { data: verified, error: verifyError } = await verifyClient.auth.signInWithPassword({ email, password: currentPassword });
+      if (verifyError || verified.user?.id !== userId) throw new UnauthorizedException('Current password is incorrect.');
 
-      if (error) {
-        throw new BadRequestException(error.message);
-      }
+      const { data, error } = await this.supabase.auth.admin.updateUserById(userId, { password: newPassword });
+      if (error) throw new BadRequestException(error.message);
 
       return {
         message: 'Password updated successfully.',
@@ -269,7 +268,7 @@ export class AuthService {
   // RESEND OTP/VERIFICATION
   async resendOtp(email: string) {
     try {
-      const { error } = await this.supabase.auth.resend({
+      const { error } = await this.createPublicAuthClient().auth.resend({
         type: 'signup',
         email,
       });

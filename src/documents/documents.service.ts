@@ -1,50 +1,35 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, Inject } from '@nestjs/common';
 import { StorageService } from '../storage/storage.service';
 import { StorageBucket } from '../storage/enums/storage-bucket.enum';
 import { randomUUID } from 'crypto';
 import { PDFParse } from 'pdf-parse';
-import { ConfigService } from '@nestjs/config';
-import { createClient, SupabaseClient } from '@supabase/supabase-js';
-import { Express } from 'express';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { SUPABASE_CLIENT } from '../supabase/supabase.provider';
 import { QueueService } from '../queue/queue.service';
-import { error } from 'console';
 
 @Injectable()
 export class DocumentsService {
 
-  private supabase: SupabaseClient;
-
   constructor(
-    private configService: ConfigService,
+    @Inject(SUPABASE_CLIENT) private readonly supabase: SupabaseClient,
     private readonly storageService: StorageService,
-    private readonly queueService: QueueService
-  ){
-    const supabaseUrl = this.configService.get<string>('supabase.url')!;
-    const supabaseKey = this.configService.get<string>('supabase.serviceRoleKey')!;
-
-    this.supabase = createClient(supabaseUrl, supabaseKey);
-  }
-  // In-memory store to simulate database persistence during runtime
-  private readonly mockDb = new Map<
-    string,
-    { id: string; path: string; name: string; status?: string }
-  >();
+    private readonly queueService: QueueService,
+  ) {}
 
   async ingest(filename: string): Promise<string> {
-    const id = randomUUID();
-    this.mockDb.set(id, { id, path: filename, name: filename, status: 'PENDING' });
-    return `DocumentsService.ingest placeholder for file: ${filename}`;
+    throw new BadRequestException(`Metadata-only ingestion is unsupported for "${filename}". Upload a PDF instead.`);
   }
 
   /**
    * Fetch document metadata.
    */
-  async getMetadata(id: string): Promise<any> {
-    const doc = this.mockDb.get(id);
-    if (!doc) {
+  async getMetadata(id: string, userId: string): Promise<any> {
+    const { data, error } = await this.supabase.from('documents').select('id, user_id, name, file_url, status, created_at, updated_at').eq('id', id).eq('user_id', userId).maybeSingle();
+    if (error) throw new Error(`Could not load document metadata: ${error.message}`);
+    if (!data) {
       throw new NotFoundException(`Document with ID "${id}" not found`);
     }
-    return doc;
+    return { id: data.id, userId: data.user_id, name: data.name, path: data.file_url, status: data.status, createdAt: data.created_at, updatedAt: data.updated_at };
   }
 
   /**
@@ -68,50 +53,36 @@ export class DocumentsService {
       file.mimetype,
     );
 
-    const documentRecord = {
-      id: docId,
-      path,
-      name: file.originalname,
-      status: 'PENDING',
-    };
-
-    this.mockDb.set(docId, documentRecord);
-
-    const { data, error } = await 
-    this.supabase
-    .from('documents')
-    .insert({
+    const { data, error } = await this.supabase.from('documents').insert({
       id: docId,
       user_id: userId,
       name: file.originalname,
       file_url: path,
       status: 'PENDING',
-    })
-    .select();
+    }).select('id, file_url, name').single();
 
     if (error) {
+      await this.storageService.delete(StorageBucket.RAW_DOCUMENTS, path);
       throw error;
     }
 
-    await this.queueService.addDocumentProcessingJob(docId);
+    await this.queueService.addDocumentProcessingJob(docId, userId);
 
-    return documentRecord;
+    return { id: data.id, path: data.file_url, name: data.name };
   }
 
   /**
    * Securely retrieve the signed download URL for a document by its metadata ID.
    */
-  async getDocumentDownloadUrl(id: string, userId?: string): Promise<string> {
-    const doc = this.mockDb.get(id);
+  async getDocumentDownloadUrl(id: string, userId: string): Promise<string> {
+    const { data: doc, error } = await this.supabase.from('documents').select('file_url').eq('id', id).eq('user_id', userId).maybeSingle();
+    if (error) throw new Error(`Could not load document: ${error.message}`);
     if (!doc) {
       throw new NotFoundException(`Document with ID "${id}" not found`);
     }
-
-    // Role-based or user-ownership checks would be performed here.
-
     return this.storageService.getSignedDownloadUrl(
       StorageBucket.RAW_DOCUMENTS,
-      doc.path,
+      doc.file_url,
     );
   }
 
@@ -148,11 +119,13 @@ export class DocumentsService {
           metadata: { source: 'pdf', words: content.split(' ').length }
         }));
 
+        const { error: clearError } = await this.supabase.from('document_chunks').delete().eq('document_id', documentId);
+        if (clearError) throw clearError;
         const { error: insertError } = await this.supabase.from('document_chunks').insert(rowsToInsert);
         if (insertError) throw insertError;
 
-        await this.supabase.from('documents').update({ status: 'PROCESSED' }).eq('id', documentId);
-        this.mockDb.set(documentId, { ...this.mockDb.get(documentId)!, status: 'PROCESSED' });
+        const { error: statusError } = await this.supabase.from('documents').update({ status: 'PROCESSED' }).eq('id', documentId);
+        if (statusError) throw statusError;
         
         console.log(`✅ Document ${documentId} processed: ${chunks.length} chunks saved`)
         return { success: true, chunksCreated: chunks.length };

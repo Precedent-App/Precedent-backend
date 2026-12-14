@@ -8,6 +8,8 @@ import {
   UploadedFile,
   BadRequestException,
   InternalServerErrorException,
+  UseGuards,
+  Req,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import {
@@ -23,15 +25,17 @@ import { DocumentsService } from './documents.service';
 // Avoid using Express.Multer.File type which may not be available in some @types packages
 // Use a loose any type for the uploaded file to prevent TS errors about Express.Multer
 import { StorageException } from '../storage/exceptions/storage.exception';
+import { SupabaseAuthGuard } from '../common/guards/supabase-auth.guard';
 
 @ApiTags('Client - Documents')
 @ApiBearerAuth()
+@UseGuards(SupabaseAuthGuard)
 @Controller('documents')
 export class DocumentsController {
   constructor(private readonly documentsService: DocumentsService) {}
 
   @Post('ingest')
-  @ApiOperation({ summary: 'Ingest document metadata placeholder' })
+  @ApiOperation({ summary: 'Metadata-only ingestion is unsupported; upload a PDF instead' })
   async ingest(@Body('filename') filename: string): Promise<string> {
     return this.documentsService.ingest(filename);
   }
@@ -59,12 +63,13 @@ export class DocumentsController {
   @ApiResponse({ status: 400, description: 'Invalid file upload or storage error.' })
   async uploadFile(
     @UploadedFile() file: any,
+    @Req() req: any,
   ): Promise<{ id: string; path: string; name: string }> {
     if (!file) {
       throw new BadRequestException('File is required');
     }
     try {
-      return await this.documentsService.uploadDocument(file);
+      return await this.documentsService.uploadDocument(file, req.user.id);
     } catch (err) {
       if (err instanceof StorageException) {
         throw new BadRequestException(err.message);
@@ -78,8 +83,8 @@ export class DocumentsController {
   @Get(':id')
   @ApiOperation({ summary: 'Fetch document metadata by ID' })
   @ApiParam({ name: 'id', description: 'The document ID' })
-  async getMetadata(@Param('id') id: string): Promise<any> {
-    return this.documentsService.getMetadata(id);
+  async getMetadata(@Param('id') id: string, @Req() req: any): Promise<any> {
+    return this.documentsService.getMetadata(id, req.user.id);
   }
 
   @Get(':id/download-url')
@@ -91,9 +96,9 @@ export class DocumentsController {
   })
   @ApiResponse({ status: 404, description: 'Document not found.' })
   @ApiResponse({ status: 400, description: 'Error generating signed URL.' })
-  async getDownloadUrl(@Param('id') id: string): Promise<{ url: string }> {
+  async getDownloadUrl(@Param('id') id: string, @Req() req: any): Promise<{ url: string }> {
     try {
-      const url = await this.documentsService.getDocumentDownloadUrl(id);
+      const url = await this.documentsService.getDocumentDownloadUrl(id, req.user.id);
       return { url };
     } catch (err) {
       if (err instanceof StorageException) {
